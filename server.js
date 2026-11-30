@@ -132,8 +132,8 @@ function finish(r, seat, base, kind, at, fx) {
     hard: !!at, at: at || null, fx: fx || 'padrao', bet: r.bet, // bateu com força? (efeito na tela) e onde foi a última peça
     winnerTeam: !r.over ? null : (kind === 'cruzada' && r.c6) ? team(seat) : (r.score[0] >= r.score[1] ? 0 : 1)
   };
-  if (r.over && r.bet) {   // acerta as moedas: quem ganhou recebe a aposta, quem perdeu paga (zerou? volta a 100)
-    r.seats.forEach((x, i) => { if (!x || x.bot) return; const p = prof(x.token); p.coins = Math.max(0, p.coins + (team(i) === g.result.winnerTeam ? r.bet : -r.bet)); if (p.coins <= 0) p.coins = 100; });
+  if (seat !== null && r.bet) {   // a aposta vale a cada rodada com vencedor (empate não mexe nas moedas)   
+    r.seats.forEach((x, i) => { if (!x || x.bot) return; const p = prof(x.token); p.coins = Math.max(0, p.coins + (team(i) === team(seat) ? r.bet : -r.bet)); if (p.coins <= 0) p.coins = 100; });
     saveP(); r.seats.forEach(sendProf);
   }
 }

@@ -67,7 +67,7 @@ html,body{overflow-x:hidden}#entrada{align-content:start}
  <div class="meio"><span class="pl" id="p3"></span><div id="board"></div><span class="pl" id="p1"></span></div>
  <div><div class="msg" id="msg"></div>
   <div class="msg" id="pickw" style="display:none"></div>
-  <div class="msg" id="optw" style="display:none"><label>Jogo até <select id="win"></select> pontos</label> &nbsp; <label>Aposta <select id="bet"></select></label> &nbsp; <label><input type="checkbox" id="c6"> Cruzada vale 6 e fecha o jogo</label></div>
+  <div class="msg" id="optw" style="display:none"><label>Jogo até <select id="win"></select> pontos</label> &nbsp; <label>Aposta por rodada <select id="bet"></select></label> &nbsp; <label><input type="checkbox" id="c6"> Cruzada vale 6 e fecha o jogo</label></div>
   <div style="text-align:center"><span class="pl" id="p0"></span> <button id="passar">Tocar</button> <select id="fxsel" style="display:none"></select> <button id="forca" style="display:none">💥 Bater com força</button> <button id="ordenar">Ordenar peças</button> <button id="iniciar">Iniciar jogo</button></div><div id="hand"></div></div>
 <button id="jbb" title="Jukebox">🎵</button>
  <div class="jbp off" id="jbp">
@@ -333,7 +333,8 @@ function showResult(){
   nm=i=>S.seats[i]?esc(S.seats[i].name):'vaga',who=i=>i===me?'Você':nm(i);
  const hands=r.hands.map((h,s)=>`<div class="hl${s===r.seat?' w':''}">${s===r.seat?'⭐ ':''}${who(s)} <small>(${esc(tn[s%2])})</small>: ${h.length?h.map(p=>p.join('-')).join(' ')+' · '+r.sums[s]+' pts':'sem peças'}</div>`).join('');
  let head,sub;
- const banner=S.over?`<div class="bn">🏆 Dupla vencedora: ${T(r.winnerTeam)}!${r.bet?`<br><small>${r.winnerTeam===me%2?'Você ganhou':'Você perdeu'} ${r.bet} 💰</small>`:''}</div>`:'';
+ const banner=S.over?`<div class="bn">🏆 Dupla vencedora: ${T(r.winnerTeam)}!</div>`:'';
+ const apo=r.bet&&r.team!==null?`<div class="bn">${r.team===me%2?'Você ganhou':'Você perdeu'} ${r.bet} 💰 nesta rodada</div>`:'';
  if(r.team===null){head='🤝 Jogo trancado e empatado';sub=`Ninguém pontua. A próxima rodada vale <b>×${r.nextMult}</b>.`}
  else if(r.kind==='tranca'){head=`🔒 Jogo trancado! ${who(r.seat)} ficou com menos pontos na mão (${r.sums[r.seat]})`;sub=`${T(r.team)} ganha <b>${pts(r.pts)}</b>`+(r.mult>1?` (${r.base} × ${r.mult} da rodada dobrada)`:'')+'.'}
  else{head=`🎉 ${who(r.seat)} bateu com ${KIND[r.kind]}${S.over?' e fechou o jogo':''}${r.hard?' — com força! 💥':'!'}`;sub=`${T(r.team)} faz <b>${pts(r.pts)}</b>`+(r.mult>1?` (${r.base} × ${r.mult} da rodada dobrada)`:'')+'.'}
@@ -341,7 +342,7 @@ function showResult(){
  let nxt='',dis='';
  if(!S.over){nxt=r.team===null?`<div>Quem começa a próxima rodada: <b>${r.starter===me?'Você':nm(r.starter)}</b></div>`
   :`<div>${T(r.team)} escolhe quem começa quando a próxima rodada abrir.</div>`}
- $('ovc').innerHTML=banner+`<div class="hd">${head}</div><div>${sub}</div>${sc}<div class="hs">${hands}</div>${nxt}<button id="nx"${dis}>${S.over?'Nova partida':'Próxima rodada'}</button>`;
+ $('ovc').innerHTML=banner+`<div class="hd">${head}</div><div>${sub}</div>${apo}${sc}<div class="hs">${hands}</div>${nxt}<button id="nx"${dis}>${S.over?'Nova partida':'Próxima rodada'}</button>`;
  $('ov').style.display='grid';
   $('nx').onclick=()=>{$('ov').style.display='none';sock.emit('next')}}
 
