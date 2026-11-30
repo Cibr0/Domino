@@ -1,429 +1,2029 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Domino Br</title>
-<style>
-:root{--feltro:#1f4d3a;--feltro2:#17382b;--marfim:#f3ead3;--tinta:#1b1b1b;--ambar:#e0a526;--madeira:#6b4423}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 40%,var(--feltro),var(--feltro2));color:var(--marfim);font-family:system-ui,sans-serif}
-button,input,select{font:inherit;border-radius:8px;border:2px solid var(--madeira);padding:.6rem 1rem}
-button{background:var(--ambar);color:var(--tinta);font-weight:700;cursor:pointer}button:disabled{opacity:.4;cursor:default}
-button.mini{padding:.1rem .6rem;font-size:.85rem;margin-left:.3rem}
-button.sec{background:#0003;color:var(--marfim);border-color:#0005}
-input,select{background:var(--marfim);color:var(--tinta)}
-select{padding:.25rem .5rem}
-input[type=checkbox]{width:1.1rem;height:1.1rem;padding:0;vertical-align:middle}
-.c{max-width:420px;margin:0 auto;padding:12vh 1rem 1rem;display:grid;gap:.8rem}.c h1{font-size:2.2rem;margin:0}
-#mesa{display:none;min-height:100vh;grid-template-rows:auto auto 1fr auto;padding:.6rem;gap:.5rem}
-.top{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}
-.pl{padding:.3rem .8rem;border-radius:20px;background:#0003}.pl.vez{background:var(--ambar);color:var(--tinta);font-weight:700}
-#tpanel{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}#tpanel input{padding:.4rem .7rem}#tpanel button{padding:.4rem .8rem}
-.meio{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
-#board{flex:1;min-width:0;height:clamp(300px,56vh,560px)}
-#bsvg{width:100%;height:100%;display:block}
-.vazio{height:100%;display:grid;place-items:center;text-align:center;opacity:.6;border:2px dashed #fff3;border-radius:12px;padding:1rem}
-.bp{cursor:default}
-.gh{cursor:pointer;opacity:.55}.gh:hover{opacity:1}.gh *{pointer-events:none}.gh .hit{pointer-events:all}
-#tip{position:fixed;display:none;background:#000e;color:var(--marfim);padding:.3rem .6rem;border-radius:6px;font-size:.8rem;pointer-events:none;z-index:20;white-space:nowrap}
-#hand{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:.5rem}
-.pc{background:none;border:0;padding:0;line-height:0;border-radius:6px}.pc.ok{outline:3px solid var(--ambar);cursor:grab}.pc.no{opacity:.55}
-.pc.sel{outline:4px solid #fff;transform:translateY(-10px)}
-.msg{text-align:center;min-height:1.4em}.ov{position:fixed;inset:0;background:#000a;display:none;place-items:center;z-index:10}.ov>div{background:var(--marfim);color:var(--tinta);padding:1.5rem;border-radius:12px;display:grid;gap:.8rem;text-align:center;max-width:90vw}
-#jbb{position:fixed;right:12px;bottom:12px;width:42px;height:42px;padding:0;border-radius:50%;background:#0007;color:var(--marfim);border:1px solid #fff3;z-index:15;opacity:.6;font-size:1.1rem}
-#jbb:hover,#jbb.on{opacity:1}#jbb.pulse{background:var(--ambar);opacity:1;animation:pl .8s infinite alternate}
-@keyframes pl{to{transform:scale(1.18)}}
-.jbp{position:fixed;right:12px;bottom:62px;width:min(356px,92vw);max-height:80vh;overflow:auto;background:#0d1f18f5;border:1px solid #fff3;border-radius:12px;padding:.6rem;display:grid;gap:.5rem;z-index:15;transition:transform .2s,opacity .2s;font-size:.9rem}
-.jbp.off{transform:translateY(calc(100% + 90px));opacity:0;pointer-events:none}
-#jbplayer,#jbplayer iframe{width:100%;height:200px;border-radius:8px;background:#000;display:block}
-.jbc{display:flex;gap:.4rem;align-items:center}.jbc button{padding:.3rem .7rem}.jbc input{flex:1;padding:0}
-.jq{display:flex;justify-content:space-between;align-items:center;gap:.4rem;padding:.2rem .4rem;background:#0003;border-radius:6px}.jq span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#jbin{width:100%;border-radius:8px;border:2px solid var(--madeira);padding:.4rem;background:var(--marfim);color:var(--tinta);font:inherit;resize:vertical}
-#jbmsg{min-height:1.2em;opacity:.8;font-size:.8rem}.jbh{opacity:.6;font-size:.75rem}
-.row{display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap}.bn{font-size:1.5rem;font-weight:800;color:#7a4b00}.hd{font-size:1.2rem;font-weight:700}
-.hs{text-align:left;font-size:.9rem;display:grid;gap:.15rem}.hl.w{font-weight:700}.sc{font-size:1.05rem}
-#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:30}
-#flash{position:fixed;inset:0;pointer-events:none;z-index:29;opacity:0;background:radial-gradient(circle,#fff 0,#ffd27acc 35%,transparent 70%)}
-#forca{background:#f3ead3;border-color:#a33}#forca.on{background:#d9381e;color:#fff;border-color:#7a1a0a}
-#pickw button{margin:.2rem;padding:.4rem .9rem}
-@keyframes shake{0%,100%{transform:none}10%{transform:translate(-14px,8px) rotate(-.8deg)}25%{transform:translate(12px,-10px) rotate(.7deg)}40%{transform:translate(-9px,-6px)}55%{transform:translate(7px,6px)}70%{transform:translate(-4px,3px)}85%{transform:translate(2px,-2px)}}
-@media(prefers-reduced-motion:no-preference){.shake{animation:shake .6s ease-out}}
-@media(prefers-reduced-motion:no-preference){.pc{transition:transform .12s}.pc.ok:hover{transform:translateY(-6px)}}
-#toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:#000d;color:#fff;padding:.5rem .9rem;border-radius:8px;z-index:40;display:none}
-#shopb{position:fixed;left:12px;bottom:12px;width:42px;height:42px;padding:0;border-radius:50%;background:#0007;color:var(--marfim);border:1px solid #fff3;z-index:15;opacity:.6;font-size:1.1rem}#shopb:hover,#jbb:hover{opacity:1}
-#pov{z-index:25}#pov>div{max-height:85vh;overflow:auto;min-width:min(340px,90vw);text-align:left}#pov h2{margin:0}#pov .jq{color:var(--marfim);background:#1b1b1b;color:#f3ead3;margin:.2rem 0}#pov input{border:2px solid var(--madeira);border-radius:6px;padding:.4rem}
-html,body{overflow-x:hidden}#entrada{align-content:start}
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Domino PE</title>
+    <style>
+      :root {
+        --feltro: #1f4d3a;
+        --feltro2: #17382b;
+        --marfim: #f3ead3;
+        --tinta: #1b1b1b;
+        --ambar: #e0a526;
+        --madeira: #6b4423;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: radial-gradient(
+          circle at 50% 40%,
+          var(--feltro),
+          var(--feltro2)
+        );
+        color: var(--marfim);
+        font-family: system-ui, sans-serif;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        border-radius: 8px;
+        border: 2px solid var(--madeira);
+        padding: 0.6rem 1rem;
+      }
+      button {
+        background: var(--ambar);
+        color: var(--tinta);
+        font-weight: 700;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      button.mini {
+        padding: 0.1rem 0.6rem;
+        font-size: 0.85rem;
+        margin-left: 0.3rem;
+      }
+      button.sec {
+        background: #0003;
+        color: var(--marfim);
+        border-color: #0005;
+      }
+      input,
+      select {
+        background: var(--marfim);
+        color: var(--tinta);
+      }
+      select {
+        padding: 0.25rem 0.5rem;
+      }
+      input[type="checkbox"] {
+        width: 1.1rem;
+        height: 1.1rem;
+        padding: 0;
+        vertical-align: middle;
+      }
+      .c {
+        max-width: 420px;
+        margin: 0 auto;
+        padding: 12vh 1rem 1rem;
+        display: grid;
+        gap: 0.8rem;
+      }
+      .c h1 {
+        font-size: 2.2rem;
+        margin: 0;
+      }
+      #mesa {
+        display: none;
+        min-height: 100vh;
+        grid-template-rows: auto auto 1fr auto;
+        padding: 0.6rem;
+        gap: 0.5rem;
+      }
+      .top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+      }
+      .pl {
+        padding: 0.3rem 0.8rem;
+        border-radius: 20px;
+        background: #0003;
+      }
+      .pl.vez {
+        background: var(--ambar);
+        color: var(--tinta);
+        font-weight: 700;
+      }
+      #tpanel {
+        display: flex;
+        gap: 0.4rem;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      #tpanel input {
+        padding: 0.4rem 0.7rem;
+      }
+      #tpanel button {
+        padding: 0.4rem 0.8rem;
+      }
+      .meio {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      #board {
+        flex: 1;
+        min-width: 0;
+        height: clamp(300px, 56vh, 560px);
+      }
+      #bsvg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .vazio {
+        height: 100%;
+        display: grid;
+        place-items: center;
+        text-align: center;
+        opacity: 0.6;
+        border: 2px dashed #fff3;
+        border-radius: 12px;
+        padding: 1rem;
+      }
+      .bp {
+        cursor: default;
+      }
+      .gh {
+        cursor: pointer;
+        opacity: 0.55;
+      }
+      .gh:hover {
+        opacity: 1;
+      }
+      .gh * {
+        pointer-events: none;
+      }
+      .gh .hit {
+        pointer-events: all;
+      }
+      #tip {
+        position: fixed;
+        display: none;
+        background: #000e;
+        color: var(--marfim);
+        padding: 0.3rem 0.6rem;
+        border-radius: 6px;
+        font-size: 0.8rem;
+        pointer-events: none;
+        z-index: 20;
+        white-space: nowrap;
+      }
+      #hand {
+        display: flex;
+        gap: 6px;
+        justify-content: center;
+        flex-wrap: wrap;
+        padding: 0.5rem;
+      }
+      .pc {
+        background: none;
+        border: 0;
+        padding: 0;
+        line-height: 0;
+        border-radius: 6px;
+      }
+      .pc.ok {
+        outline: 3px solid var(--ambar);
+        cursor: grab;
+      }
+      .pc.no {
+        opacity: 0.55;
+      }
+      .pc.sel {
+        outline: 4px solid #fff;
+        transform: translateY(-10px);
+      }
+      .msg {
+        text-align: center;
+        min-height: 1.4em;
+      }
+      .ov {
+        position: fixed;
+        inset: 0;
+        background: #000a;
+        display: none;
+        place-items: center;
+        z-index: 10;
+      }
+      .ov > div {
+        background: var(--marfim);
+        color: var(--tinta);
+        padding: 1.5rem;
+        border-radius: 12px;
+        display: grid;
+        gap: 0.8rem;
+        text-align: center;
+        max-width: 90vw;
+      }
+      #jbb {
+        position: fixed;
+        right: 12px;
+        bottom: 12px;
+        width: 42px;
+        height: 42px;
+        padding: 0;
+        border-radius: 50%;
+        background: #0007;
+        color: var(--marfim);
+        border: 1px solid #fff3;
+        z-index: 15;
+        opacity: 0.6;
+        font-size: 1.1rem;
+      }
+      #jbb:hover,
+      #jbb.on {
+        opacity: 1;
+      }
+      #jbb.pulse {
+        background: var(--ambar);
+        opacity: 1;
+        animation: pl 0.8s infinite alternate;
+      }
+      @keyframes pl {
+        to {
+          transform: scale(1.18);
+        }
+      }
+      .jbp {
+        position: fixed;
+        right: 12px;
+        bottom: 62px;
+        width: min(356px, 92vw);
+        max-height: 80vh;
+        overflow: auto;
+        background: #0d1f18f5;
+        border: 1px solid #fff3;
+        border-radius: 12px;
+        padding: 0.6rem;
+        display: grid;
+        gap: 0.5rem;
+        z-index: 15;
+        transition:
+          transform 0.2s,
+          opacity 0.2s;
+        font-size: 0.9rem;
+      }
+      .jbp.off {
+        transform: translateY(calc(100% + 90px));
+        opacity: 0;
+        pointer-events: none;
+      }
+      #jbplayer,
+      #jbplayer iframe {
+        width: 100%;
+        height: 200px;
+        border-radius: 8px;
+        background: #000;
+        display: block;
+      }
+      .jbc {
+        display: flex;
+        gap: 0.4rem;
+        align-items: center;
+      }
+      .jbc button {
+        padding: 0.3rem 0.7rem;
+      }
+      .jbc input {
+        flex: 1;
+        padding: 0;
+      }
+      .jq {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.2rem 0.4rem;
+        background: #0003;
+        border-radius: 6px;
+      }
+      .jq span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #jbin {
+        width: 100%;
+        border-radius: 8px;
+        border: 2px solid var(--madeira);
+        padding: 0.4rem;
+        background: var(--marfim);
+        color: var(--tinta);
+        font: inherit;
+        resize: vertical;
+      }
+      #jbmsg {
+        min-height: 1.2em;
+        opacity: 0.8;
+        font-size: 0.8rem;
+      }
+      .jbh {
+        opacity: 0.6;
+        font-size: 0.75rem;
+      }
+      .row {
+        display: flex;
+        gap: 0.5rem;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+      .bn {
+        font-size: 1.5rem;
+        font-weight: 800;
+        color: #7a4b00;
+      }
+      .hd {
+        font-size: 1.2rem;
+        font-weight: 700;
+      }
+      .hs {
+        text-align: left;
+        font-size: 0.9rem;
+        display: grid;
+        gap: 0.15rem;
+      }
+      .hl.w {
+        font-weight: 700;
+      }
+      .sc {
+        font-size: 1.05rem;
+      }
+      #fx {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 30;
+      }
+      #flash {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 29;
+        opacity: 0;
+        background: radial-gradient(
+          circle,
+          #fff 0,
+          #ffd27acc 35%,
+          transparent 70%
+        );
+      }
+      #forca {
+        background: #f3ead3;
+        border-color: #a33;
+      }
+      #forca.on {
+        background: #d9381e;
+        color: #fff;
+        border-color: #7a1a0a;
+      }
+      #pickw button {
+        margin: 0.2rem;
+        padding: 0.4rem 0.9rem;
+      }
+      @keyframes shake {
+        0%,
+        100% {
+          transform: none;
+        }
+        10% {
+          transform: translate(-14px, 8px) rotate(-0.8deg);
+        }
+        25% {
+          transform: translate(12px, -10px) rotate(0.7deg);
+        }
+        40% {
+          transform: translate(-9px, -6px);
+        }
+        55% {
+          transform: translate(7px, 6px);
+        }
+        70% {
+          transform: translate(-4px, 3px);
+        }
+        85% {
+          transform: translate(2px, -2px);
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .shake {
+          animation: shake 0.6s ease-out;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .pc {
+          transition: transform 0.12s;
+        }
+        .pc.ok:hover {
+          transform: translateY(-6px);
+        }
+      }
+      #toast {
+        position: fixed;
+        left: 50%;
+        bottom: 70px;
+        transform: translateX(-50%);
+        background: #000d;
+        color: #fff;
+        padding: 0.5rem 0.9rem;
+        border-radius: 8px;
+        z-index: 40;
+        display: none;
+      }
+      #shopb {
+        position: fixed;
+        left: 12px;
+        bottom: 12px;
+        width: 42px;
+        height: 42px;
+        padding: 0;
+        border-radius: 50%;
+        background: #0007;
+        color: var(--marfim);
+        border: 1px solid #fff3;
+        z-index: 15;
+        opacity: 0.6;
+        font-size: 1.1rem;
+      }
+      #shopb:hover,
+      #jbb:hover {
+        opacity: 1;
+      }
+      #pov {
+        z-index: 25;
+      }
+      #pov > div {
+        max-height: 85vh;
+        overflow: auto;
+        min-width: min(340px, 90vw);
+        text-align: left;
+      }
+      #pov h2 {
+        margin: 0;
+      }
+      #pov .jq {
+        color: var(--marfim);
+        background: #1b1b1b;
+        color: #f3ead3;
+        margin: 0.2rem 0;
+      }
+      #pov input {
+        border: 2px solid var(--madeira);
+        border-radius: 6px;
+        padding: 0.4rem;
+      }
+      html,
+      body {
+        overflow-x: hidden;
+      }
+      #entrada {
+        align-content: start;
+      }
 
-.ph{display:flex;justify-content:space-between;align-items:center;gap:1rem}.ph b{font-size:1.3rem}.x{padding:.2rem .7rem;font-size:1.1rem}
-.tabs{display:flex;gap:.4rem}.tb{flex:1;display:grid;justify-items:center;padding:.4rem;background:#0002;color:var(--tinta);border-color:#0003}.tb span{font-size:1.5rem;line-height:1.2}.tb.on{background:var(--ambar)}
-.gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:.5rem}.cd{display:grid;justify-items:center;gap:.2rem;padding:.6rem .3rem;background:#fff6;color:var(--tinta);border:2px solid #0002}.cd.on{border-color:var(--ambar);background:#e0a52633}.cd:disabled{opacity:.55}
-.sw{display:block;width:44px;height:44px;border-radius:10px;border:2px solid #0004}.sw.ic{display:grid;place-items:center;font-size:1.6rem;font-style:normal;background:#0002}.mo{font-weight:700}
-</style></head><body>
-<div class="c" id="entrada"><h1>Domino Br</h1>
-<input id="nome" placeholder="Seu nome" maxlength="16">
-<div id="menu" style="display:grid;gap:.6rem"><span class="pl" id="moedas" style="justify-self:center">💰 100</span><button id="bjogar">Jogar</button><button id="bperfil" class="sec">Perfil</button></div>
-<button id="criar" style="display:none">Entrar na mesa</button><p id="info" style="margin:0"></p><p id="erro" style="color:#ffb4a8;margin:0"></p></div>
-<div id="mesa">
- <div class="top"><span id="placar"></span><span id="tpanel"></span><span><button id="voltar" class="sec" title="Voltar ao menu">← Menu</button> <button id="som" class="sec" title="Ligar/desligar o som">🔊</button> <button id="copiar">Copiar link da mesa</button></span></div>
- <div class="top" style="justify-content:center"><span class="pl" id="p2"></span></div>
- <div class="meio"><span class="pl" id="p3"></span><div id="board"></div><span class="pl" id="p1"></span></div>
- <div><div class="msg" id="msg"></div>
-  <div class="msg" id="pickw" style="display:none"></div>
-  <div class="msg" id="optw" style="display:none"><label>Jogo até <select id="win"></select> pontos</label> &nbsp; <label>Aposta por rodada <select id="bet"></select></label> &nbsp; <label><input type="checkbox" id="c6"> Cruzada vale 6 e fecha o jogo</label></div>
-  <div style="text-align:center"><span class="pl" id="p0"></span> <button id="passar">Tocar</button> <select id="fxsel" style="display:none"></select> <button id="forca" style="display:none">💥 Bater com força</button> <button id="ordenar">Ordenar peças</button> <button id="iniciar">Iniciar jogo</button></div><div id="hand"></div></div>
-<button id="jbb" title="Jukebox">🎵</button>
- <div class="jbp off" id="jbp">
-  <div id="jbplayer"></div><audio id="jba" preload="auto"></audio>
-  <div id="jbnow" style="font-weight:700">Nada tocando. Adicione uma música!</div>
-  <button id="jbstart" hidden>▶ Toque aqui para ouvir</button>
-  <div class="jbc"><button id="jbskip" class="sec" title="Pular para todos">⏭ Pular</button><button id="jbmute" class="sec" title="Silenciar só para mim">🔊</button><input type="range" id="jbvol" min="0" max="100" title="Volume (só o seu)"></div>
-  <div id="jbq"></div>
-  <textarea id="jbin" rows="2" placeholder="Cole links aqui (um por linha): vídeo ou playlist do YouTube, ou .mp3"></textarea>
-  <button id="jbgo">Adicionar à fila</button><div id="jbmsg"></div>
-  <div class="jbh">Playlist inteira: use o link /playlist?list=… do YouTube. Link de vídeo adiciona só aquele vídeo.</div>
- </div>
-</div>
-<button id="shopb" title="Loja">🛍</button><div class="ov" id="pov"></div><div id="toast"></div><div id="tip"></div><div id="flash"></div><canvas id="fx"></canvas>
-<div class="ov" id="ov"><div id="ovc"></div></div>
-<script src="/socket.io/socket.io.js"></script>
-<script>
-const $=id=>document.getElementById(id),sock=io();
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const token=localStorage.dtk||(localStorage.dtk=Math.random().toString(36).slice(2)+Date.now());
-const code=(location.pathname.match(/^\/sala\/(\w+)/)||[])[1];
-let S=null,order=[],pending=null,dragIdx=null,teamSig='',selKey=null,lastKey=null,tipTimer=0;
-$('nome').value=localStorage.dnome||'';
-const nome=()=>(localStorage.dnome=$('nome').value.trim()||'Jogador');
-[2,3,4,5,6,8,10].forEach(n=>$('win').add(new Option(n,n)));[0,10,25,50,100].forEach(n=>$('bet').add(new Option(n?n+' 💰':'sem aposta',n)));
-let SH=[],P={coins:100,owned:[],sel:{}},curP=null,pwTry='';
-const PCOL0={f:'#f3ead3',p:'#1b1b1b',s:'#6b4423'};let PCOL=PCOL0;
-const FX={padrao:{cor:['#ffd24a','#ff7a2f','#fff3c4','#f3ead3'],ring:'255,220,120',txt:'💥 BATEU FORTE!',fill:'#ffd24a',st:'#5a1200'},fogo:{cor:['#ff3b1a','#ff8a1a','#ffd21a','#7a0d00'],ring:'255,90,30',txt:'🔥 PEGOU FOGO!',fill:'#ff6a1a',st:'#4a0a00'},gelo:{cor:['#bfe9ff','#6cc6ff','#ffffff','#3a8fd9'],ring:'150,210,255',txt:'❄️ CONGELOU!',fill:'#bfe9ff',st:'#0a3560'},neon:{cor:['#ff2bd6','#2bffe9','#fffb2b','#7a2bff'],ring:'255,43,214',txt:'⚡ ELÉTRICO!',fill:'#2bffe9',st:'#3a0a5a'},ouro:{cor:['#ffd700','#fff3a0','#c89b00','#ffffff'],ring:'255,215,0',txt:'👑 REI DA MESA!',fill:'#ffd700',st:'#4a3300'}};
-const FXN={fogo:'Fogo',gelo:'Gelo',neon:'Neon',ouro:'Ouro'};
-let tt=0;function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',3000)}
-function pnl(t,x){const o=$('pov');o.innerHTML=`<div><div class="ph"><b>${t}</b><button class="sec x" id="px" title="Fechar">✕</button></div>${x}</div>`;o.style.display='grid';$('px').onclick=()=>{o.style.display='none';curP=null}}
-function applyTheme(){const m=SH.find(x=>x.id===P.sel.mesa),k=SH.find(x=>x.id===P.sel.peca),r=document.documentElement.style;
- r.setProperty('--feltro',m?m.val[0]:'#1f4d3a');r.setProperty('--feltro2',m?m.val[1]:'#17382b');PCOL=k?k.val:PCOL0;if(S)draw()}
-sock.on('shop',x=>SH=x);
-sock.on('profile',p=>{P=p;applyTheme();$('moedas').textContent='💰 '+p.coins;if(curP&&$('pov').style.display!=='none')curP()});
-sock.on('connect',()=>sock.emit('hello',{token}));
-let hubM='shop',hubT='mesa';
-const TABS=[['mesa','🟩','Mesa'],['peca','🎲','Peças'],['forca','💥','Força'],['fx','✨','Efeitos']];
-function hub(m){if(m)hubM=m;curP=hub;const sh=hubM==='shop',own=id=>P.owned.includes(id);
- const tabs=TABS.map(([k,i,n])=>`<button class="tb${hubT===k?' on':''}" data-t="${k}"><span>${i}</span><small>${n}</small></button>`).join('');
- let items=SH.filter(i=>hubT==='forca'?!i.slot:i.slot===hubT);if(!sh)items=items.filter(i=>own(i.id));
- const sw=i=>i.slot==='mesa'?`<i class="sw" style="background:${i.val[0]}"></i>`:i.slot==='peca'?`<i class="sw" style="background:${i.val.f};border-color:${i.val.s}"></i>`:`<i class="sw ic">${i.ico||'💥'}</i>`;
- const std=!sh&&hubT!=='forca'?`<button class="cd${P.sel[hubT]?'':' on'}" data-e="${hubT}|"><i class="sw ic">∅</i><b>Padrão</b><small>${P.sel[hubT]?'Equipar':'Equipado'}</small></button>`:'';
- const cards=items.map(i=>{const o=own(i.id),eq=P.sel[i.slot]===i.id,blk=i.req&&!own(i.req);
-  const act=sh?(o?'✓ Comprado':blk?'Requer Força':i.preco+' 💰'):(!i.slot?'Liberado':eq?'Equipado':'Equipar');
-  return `<button class="cd${eq?' on':''}" ${sh?`data-b="${i.id}"`:i.slot?`data-e="${i.slot}|${i.id}"`:''} ${sh&&(o||blk||P.coins<i.preco)?'disabled':''}>${sw(i)}<b>${esc(i.nome)}</b><small>${act}</small></button>`}).join('');
- pnl(sh?'Loja':'Perfil',`<div class="mo">💰 ${P.coins}${sh?'':' · '+esc(localStorage.dnome||'Jogador')}</div><div class="tabs">${tabs}</div><div class="gr">${std+cards||'<small>Nada aqui ainda.</small>'}</div>`+(sh?'':'<small>Sem moedas? Voltam para 100. Cores de mesa e peças só você vê.</small>'));
- document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{hubT=b.dataset.t;hub()});
- document.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>sock.emit('buy',b.dataset.b));
- document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{const[s,i]=b.dataset.e.split('|');sock.emit('equip',{slot:s,id:i})})}
-function fxRefresh(on){const s=$('fxsel'),o=SH.filter(i=>i.slot==='fx'&&P.owned.includes(i.id)),sig=o.map(i=>i.id).join()+'|'+(P.sel.fx||'');s.style.display=on&&o.length?'':'none';if(s.dataset.sig===sig)return;s.dataset.sig=sig;
- s.innerHTML='<option value="">✨ Efeito padrão</option>'+o.map(i=>`<option value="${i.id}">${i.ico} ${esc(i.nome)}</option>`).join('');s.value=P.sel.fx||''}
-$('fxsel').onchange=e=>sock.emit('equip',{slot:'fx',id:e.target.value});
-$('voltar').onclick=()=>{if(confirm('Sair da mesa e voltar ao menu?')){sock.emit('leave');setTimeout(()=>location.href='/',200)}};
-function jogarP(){curP=null;pnl('Jogar',`<button id="cpub">Criar sala pública</button><input id="cpw" placeholder="Senha da sala privada" maxlength="20"><button id="cpriv" class="sec">Criar sala privada</button><hr><input id="ccod" placeholder="Código da sala" maxlength="8"><input id="cpw2" placeholder="Senha (se for privada)" maxlength="20"><button id="cent">Entrar com código</button><hr><b>Salas públicas</b> <button id="rfs" class="sec">↻</button><div id="rl"></div>`);
- $('cpub').onclick=()=>sock.emit('create',{name:nome(),token,priv:false});
- $('cpriv').onclick=()=>sock.emit('create',{name:nome(),token,priv:true,pw:$('cpw').value});
- $('cent').onclick=()=>{pwTry=$('cpw2').value;sock.emit('join',{code:$('ccod').value.trim(),name:nome(),token,pw:pwTry})};
- $('rfs').onclick=()=>sock.emit('list');sock.emit('list')}
-sock.on('rooms',l=>{const e=$('rl');if(!e)return;e.innerHTML=l.length?l.map(r=>`<div class="jq"><span>${esc(r.host||'?')} · ${r.n}/4${r.bet?' · '+r.bet+' 💰':''}${r.on?' · em jogo':''}</span><button data-j="${r.c}">Entrar</button></div>`).join(''):'<small>Nenhuma sala pública agora.</small>';
- e.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>sock.emit('join',{code:b.dataset.j,name:nome(),token}))});
-$('bjogar').onclick=jogarP;$('bperfil').onclick=()=>hub('perfil');$('shopb').onclick=()=>hub('shop');
-sock.on('needpw',c=>{const w=prompt('Esta sala é privada. Digite a senha:');if(w){pwTry=w;sock.emit('join',{code:c,name:nome(),token,pw:w})}});
-if(code){$('menu').style.display='none';$('criar').style.display='';$('criar').textContent='Entrar na mesa '+code.toUpperCase();$('info').textContent='Você foi convidado para uma mesa.'}
-$('criar').onclick=()=>sock.emit('join',{code,name:nome(),token,pw:pwTry});
-sock.on('created',c=>history.replaceState(0,'','/sala/'+c));
-sock.on('erro',e=>{$('erro').textContent=e;toast(e)});
-sock.on('connect',()=>{const c=(location.pathname.match(/^\/sala\/(\w+)/)||[])[1];if(c&&S)sock.emit('join',{code:c,name:nome(),token,pw:pwTry})});
-$('copiar').onclick=()=>{navigator.clipboard.writeText(S&&S.pw?'Domino Br: '+location.href+'\nSenha: '+S.pw:location.href);$('copiar').textContent='Link copiado!'};
-$('iniciar').onclick=()=>sock.emit('start');
-$('passar').onclick=()=>sock.emit('pass');
-$('c6').onchange=$('win').onchange=$('bet').onchange=()=>sock.emit('opt',{c6:$('c6').checked,win:+$('win').value,bet:+$('bet').value});
-$('ordenar').onclick=()=>{const v=k=>k.split('-').reduce((x,y)=>x+ +y,0);order.sort((a,b)=>v(a)-v(b)||a.localeCompare(b));draw()};
-$('ov').onclick=e=>{if(e.target.id==='ov'&&!(S&&S.result)){$('ov').style.display='none';pending=null}};
-addEventListener('resize',()=>S&&drawBoard());
-addEventListener('keydown',e=>{if(e.key==='Escape'&&selKey){selKey=null;S&&draw()}});
+      .ph {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+      }
+      .ph b {
+        font-size: 1.3rem;
+      }
+      .x {
+        padding: 0.2rem 0.7rem;
+        font-size: 1.1rem;
+      }
+      .tabs {
+        display: flex;
+        gap: 0.4rem;
+      }
+      .tb {
+        flex: 1;
+        display: grid;
+        justify-items: center;
+        padding: 0.4rem;
+        background: #0002;
+        color: var(--tinta);
+        border-color: #0003;
+      }
+      .tb span {
+        font-size: 1.5rem;
+        line-height: 1.2;
+      }
+      .tb.on {
+        background: var(--ambar);
+      }
+      .gr {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+        gap: 0.5rem;
+      }
+      .cd {
+        display: grid;
+        justify-items: center;
+        gap: 0.2rem;
+        padding: 0.6rem 0.3rem;
+        background: #fff6;
+        color: var(--tinta);
+        border: 2px solid #0002;
+      }
+      .cd.on {
+        border-color: var(--ambar);
+        background: #e0a52633;
+      }
+      .cd:disabled {
+        opacity: 0.55;
+      }
+      .sw {
+        display: block;
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        border: 2px solid #0004;
+      }
+      .sw.ic {
+        display: grid;
+        place-items: center;
+        font-size: 1.6rem;
+        font-style: normal;
+        background: #0002;
+      }
+      .mo {
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="c" id="entrada">
+      <h1>Domino PE</h1>
+      <input id="nome" placeholder="Seu nome" maxlength="16" />
+      <div id="menu" style="display: grid; gap: 0.6rem">
+        <span class="pl" id="moedas" style="justify-self: center">💰 100</span
+        ><button id="bjogar">Jogar</button
+        ><button id="bperfil" class="sec">Perfil</button>
+      </div>
+      <button id="criar" style="display: none">Entrar na mesa</button>
+      <p id="info" style="margin: 0"></p>
+      <p id="erro" style="color: #ffb4a8; margin: 0"></p>
+    </div>
+    <div id="mesa">
+      <div class="top">
+        <span id="placar"></span><span id="tpanel"></span
+        ><span
+          ><button id="voltar" class="sec" title="Voltar ao menu">
+            ← Menu
+          </button>
+          <button id="som" class="sec" title="Ligar/desligar o som">🔊</button>
+          <button id="copiar">Copiar link da mesa</button></span
+        >
+      </div>
+      <div class="top" style="justify-content: center">
+        <span class="pl" id="p2"></span>
+      </div>
+      <div class="meio">
+        <span class="pl" id="p3"></span>
+        <div id="board"></div>
+        <span class="pl" id="p1"></span>
+      </div>
+      <div>
+        <div class="msg" id="msg"></div>
+        <div class="msg" id="pickw" style="display: none"></div>
+        <div class="msg" id="optw" style="display: none">
+          <label
+            >Jogo até
+            <select id="win"></select>
+            pontos</label
+          >
+          &nbsp;
+          <label
+            >Aposta por rodada
+            <select id="bet"></select
+          ></label>
+          &nbsp;
+          <label
+            ><input type="checkbox" id="c6" /> Cruzada vale 6 e fecha o
+            jogo</label
+          >
+        </div>
+        <div style="text-align: center">
+          <span class="pl" id="p0"></span> <button id="passar">Tocar</button>
+          <select id="fxsel" style="display: none"></select>
+          <button id="forca" style="display: none">💥 Bater com força</button>
+          <button id="ordenar">Ordenar peças</button>
+          <button id="iniciar">Iniciar jogo</button>
+        </div>
+        <div id="hand"></div>
+      </div>
+      <button id="jbb" title="Jukebox">🎵</button>
+      <div class="jbp off" id="jbp">
+        <div id="jbplayer"></div>
+        <audio id="jba" preload="auto"></audio>
+        <div id="jbnow" style="font-weight: 700">
+          Nada tocando. Adicione uma música!
+        </div>
+        <button id="jbstart" hidden>▶ Toque aqui para ouvir</button>
+        <div class="jbc">
+          <button id="jbskip" class="sec" title="Pular para todos">
+            ⏭ Pular</button
+          ><button id="jbmute" class="sec" title="Silenciar só para mim">
+            🔊</button
+          ><input
+            type="range"
+            id="jbvol"
+            min="0"
+            max="100"
+            title="Volume (só o seu)"
+          />
+        </div>
+        <div id="jbq"></div>
+        <textarea
+          id="jbin"
+          rows="2"
+          placeholder="Cole links aqui (um por linha): vídeo ou playlist do YouTube, ou .mp3"
+        ></textarea>
+        <button id="jbgo">Adicionar à fila</button>
+        <div id="jbmsg"></div>
+        <div class="jbh">
+          Playlist inteira: use o link /playlist?list=… do YouTube. Link de
+          vídeo adiciona só aquele vídeo.
+        </div>
+      </div>
+    </div>
+    <button id="shopb" title="Loja">🛍</button>
+    <div class="ov" id="pov"></div>
+    <div id="toast"></div>
+    <div id="tip"></div>
+    <div id="flash"></div>
+    <canvas id="fx"></canvas>
+    <div class="ov" id="ov"><div id="ovc"></div></div>
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+      const $ = (id) => document.getElementById(id),
+        sock = io();
+      const esc = (s) =>
+        String(s).replace(
+          /[&<>"']/g,
+          (c) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            })[c],
+        );
+      const token =
+        localStorage.dtk ||
+        (localStorage.dtk = Math.random().toString(36).slice(2) + Date.now());
+      const code = (location.pathname.match(/^\/sala\/(\w+)/) || [])[1];
+      let S = null,
+        order = [],
+        pending = null,
+        dragIdx = null,
+        teamSig = "",
+        selKey = null,
+        lastKey = null,
+        tipTimer = 0;
+      $("nome").value = localStorage.dnome || "";
+      const nome = () =>
+        (localStorage.dnome = $("nome").value.trim() || "Jogador");
+      [2, 3, 4, 5, 6, 8, 10].forEach((n) => $("win").add(new Option(n, n)));
+      [0, 10, 25, 50, 100].forEach((n) =>
+        $("bet").add(new Option(n ? n + " 💰" : "sem aposta", n)),
+      );
+      let SH = [],
+        P = { coins: 100, owned: [], sel: {} },
+        curP = null,
+        pwTry = "";
+      const PCOL0 = { f: "#f3ead3", p: "#1b1b1b", s: "#6b4423" };
+      let PCOL = PCOL0;
+      const FX = {
+        padrao: {
+          cor: ["#ffd24a", "#ff7a2f", "#fff3c4", "#f3ead3"],
+          ring: "255,220,120",
+          txt: "💥 BATEU FORTE!",
+          fill: "#ffd24a",
+          st: "#5a1200",
+        },
+        fogo: {
+          cor: ["#ff3b1a", "#ff8a1a", "#ffd21a", "#7a0d00"],
+          ring: "255,90,30",
+          txt: "🔥 PEGOU FOGO!",
+          fill: "#ff6a1a",
+          st: "#4a0a00",
+        },
+        gelo: {
+          cor: ["#bfe9ff", "#6cc6ff", "#ffffff", "#3a8fd9"],
+          ring: "150,210,255",
+          txt: "❄️ CONGELOU!",
+          fill: "#bfe9ff",
+          st: "#0a3560",
+        },
+        neon: {
+          cor: ["#ff2bd6", "#2bffe9", "#fffb2b", "#7a2bff"],
+          ring: "255,43,214",
+          txt: "⚡ ELÉTRICO!",
+          fill: "#2bffe9",
+          st: "#3a0a5a",
+        },
+        ouro: {
+          cor: ["#ffd700", "#fff3a0", "#c89b00", "#ffffff"],
+          ring: "255,215,0",
+          txt: "👑 REI DA MESA!",
+          fill: "#ffd700",
+          st: "#4a3300",
+        },
+      };
+      const FXN = { fogo: "Fogo", gelo: "Gelo", neon: "Neon", ouro: "Ouro" };
+      let tt = 0;
+      function toast(m) {
+        const t = $("toast");
+        t.textContent = m;
+        t.style.display = "block";
+        clearTimeout(tt);
+        tt = setTimeout(() => (t.style.display = "none"), 3000);
+      }
+      function pnl(t, x) {
+        const o = $("pov");
+        o.innerHTML = `<div><div class="ph"><b>${t}</b><button class="sec x" id="px" title="Fechar">✕</button></div>${x}</div>`;
+        o.style.display = "grid";
+        $("px").onclick = () => {
+          o.style.display = "none";
+          curP = null;
+        };
+      }
+      function applyTheme() {
+        const m = SH.find((x) => x.id === P.sel.mesa),
+          k = SH.find((x) => x.id === P.sel.peca),
+          r = document.documentElement.style;
+        r.setProperty("--feltro", m ? m.val[0] : "#1f4d3a");
+        r.setProperty("--feltro2", m ? m.val[1] : "#17382b");
+        PCOL = k ? k.val : PCOL0;
+        if (S) draw();
+      }
+      sock.on("shop", (x) => (SH = x));
+      sock.on("profile", (p) => {
+        P = p;
+        applyTheme();
+        $("moedas").textContent = "💰 " + p.coins;
+        if (curP && $("pov").style.display !== "none") curP();
+      });
+      sock.on("connect", () => sock.emit("hello", { token }));
+      let hubM = "shop",
+        hubT = "mesa";
+      const TABS = [
+        ["mesa", "🟩", "Mesa"],
+        ["peca", "🎲", "Peças"],
+        ["forca", "💥", "Força"],
+        ["fx", "✨", "Efeitos"],
+      ];
+      function hub(m) {
+        if (m) hubM = m;
+        curP = hub;
+        const sh = hubM === "shop",
+          own = (id) => P.owned.includes(id);
+        const tabs = TABS.map(
+          ([k, i, n]) =>
+            `<button class="tb${hubT === k ? " on" : ""}" data-t="${k}"><span>${i}</span><small>${n}</small></button>`,
+        ).join("");
+        let items = SH.filter((i) =>
+          hubT === "forca" ? !i.slot : i.slot === hubT,
+        );
+        if (!sh) items = items.filter((i) => own(i.id));
+        const sw = (i) =>
+          i.slot === "mesa"
+            ? `<i class="sw" style="background:${i.val[0]}"></i>`
+            : i.slot === "peca"
+              ? `<i class="sw" style="background:${i.val.f};border-color:${i.val.s}"></i>`
+              : `<i class="sw ic">${i.ico || "💥"}</i>`;
+        const std =
+          !sh && hubT !== "forca"
+            ? `<button class="cd${P.sel[hubT] ? "" : " on"}" data-e="${hubT}|"><i class="sw ic">∅</i><b>Padrão</b><small>${P.sel[hubT] ? "Equipar" : "Equipado"}</small></button>`
+            : "";
+        const cards = items
+          .map((i) => {
+            const o = own(i.id),
+              eq = P.sel[i.slot] === i.id,
+              blk = i.req && !own(i.req);
+            const act = sh
+              ? o
+                ? "✓ Comprado"
+                : blk
+                  ? "Requer Força"
+                  : i.preco + " 💰"
+              : !i.slot
+                ? "Liberado"
+                : eq
+                  ? "Equipado"
+                  : "Equipar";
+            return `<button class="cd${eq ? " on" : ""}" ${sh ? `data-b="${i.id}"` : i.slot ? `data-e="${i.slot}|${i.id}"` : ""} ${sh && (o || blk || P.coins < i.preco) ? "disabled" : ""}>${sw(i)}<b>${esc(i.nome)}</b><small>${act}</small></button>`;
+          })
+          .join("");
+        pnl(
+          sh ? "Loja" : "Perfil",
+          `<div class="mo">💰 ${P.coins}${sh ? "" : " · " + esc(localStorage.dnome || "Jogador")}</div><div class="tabs">${tabs}</div><div class="gr">${std + cards || "<small>Nada aqui ainda.</small>"}</div>` +
+            (sh
+              ? ""
+              : "<small>Sem moedas? Voltam para 100. Cores de mesa e peças só você vê.</small>"),
+        );
+        document.querySelectorAll("[data-t]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              hubT = b.dataset.t;
+              hub();
+            }),
+        );
+        document
+          .querySelectorAll("[data-b]")
+          .forEach((b) => (b.onclick = () => sock.emit("buy", b.dataset.b)));
+        document.querySelectorAll("[data-e]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              const [s, i] = b.dataset.e.split("|");
+              sock.emit("equip", { slot: s, id: i });
+            }),
+        );
+      }
+      function fxRefresh(on) {
+        const s = $("fxsel"),
+          o = SH.filter((i) => i.slot === "fx" && P.owned.includes(i.id)),
+          sig = o.map((i) => i.id).join() + "|" + (P.sel.fx || "");
+        s.style.display = on && o.length ? "" : "none";
+        if (s.dataset.sig === sig) return;
+        s.dataset.sig = sig;
+        s.innerHTML =
+          '<option value="">✨ Efeito padrão</option>' +
+          o
+            .map(
+              (i) => `<option value="${i.id}">${i.ico} ${esc(i.nome)}</option>`,
+            )
+            .join("");
+        s.value = P.sel.fx || "";
+      }
+      $("fxsel").onchange = (e) =>
+        sock.emit("equip", { slot: "fx", id: e.target.value });
+      $("voltar").onclick = () => {
+        if (confirm("Sair da mesa e voltar ao menu?")) {
+          sock.emit("leave");
+          setTimeout(() => (location.href = "/"), 200);
+        }
+      };
+      function jogarP() {
+        curP = null;
+        pnl(
+          "Jogar",
+          `<button id="cpub">Criar sala pública</button><input id="cpw" placeholder="Senha da sala privada" maxlength="20"><button id="cpriv" class="sec">Criar sala privada</button><hr><input id="ccod" placeholder="Código da sala" maxlength="8"><input id="cpw2" placeholder="Senha (se for privada)" maxlength="20"><button id="cent">Entrar com código</button><hr><b>Salas públicas</b> <button id="rfs" class="sec">↻</button><div id="rl"></div>`,
+        );
+        $("cpub").onclick = () =>
+          sock.emit("create", { name: nome(), token, priv: false });
+        $("cpriv").onclick = () =>
+          sock.emit("create", {
+            name: nome(),
+            token,
+            priv: true,
+            pw: $("cpw").value,
+          });
+        $("cent").onclick = () => {
+          pwTry = $("cpw2").value;
+          sock.emit("join", {
+            code: $("ccod").value.trim(),
+            name: nome(),
+            token,
+            pw: pwTry,
+          });
+        };
+        $("rfs").onclick = () => sock.emit("list");
+        sock.emit("list");
+      }
+      sock.on("rooms", (l) => {
+        const e = $("rl");
+        if (!e) return;
+        e.innerHTML = l.length
+          ? l
+              .map(
+                (r) =>
+                  `<div class="jq"><span>${esc(r.host || "?")} · ${r.n}/4${r.bet ? " · " + r.bet + " 💰" : ""}${r.on ? " · em jogo" : ""}</span><button data-j="${r.c}">Entrar</button></div>`,
+              )
+              .join("")
+          : "<small>Nenhuma sala pública agora.</small>";
+        e.querySelectorAll("[data-j]").forEach(
+          (b) =>
+            (b.onclick = () =>
+              sock.emit("join", { code: b.dataset.j, name: nome(), token })),
+        );
+      });
+      $("bjogar").onclick = jogarP;
+      $("bperfil").onclick = () => hub("perfil");
+      $("shopb").onclick = () => hub("shop");
+      sock.on("needpw", (c) => {
+        const w = prompt("Esta sala é privada. Digite a senha:");
+        if (w) {
+          pwTry = w;
+          sock.emit("join", { code: c, name: nome(), token, pw: w });
+        }
+      });
+      if (code) {
+        $("menu").style.display = "none";
+        $("criar").style.display = "";
+        $("criar").textContent = "Entrar na mesa " + code.toUpperCase();
+        $("info").textContent = "Você foi convidado para uma mesa.";
+      }
+      $("criar").onclick = () =>
+        sock.emit("join", { code, name: nome(), token, pw: pwTry });
+      sock.on("created", (c) => history.replaceState(0, "", "/sala/" + c));
+      sock.on("erro", (e) => {
+        $("erro").textContent = e;
+        toast(e);
+      });
+      sock.on("connect", () => {
+        const c = (location.pathname.match(/^\/sala\/(\w+)/) || [])[1];
+        if (c && S)
+          sock.emit("join", { code: c, name: nome(), token, pw: pwTry });
+      });
+      $("copiar").onclick = () => {
+        navigator.clipboard.writeText(
+          S && S.pw
+            ? "Domino PE: " + location.href + "\nSenha: " + S.pw
+            : location.href,
+        );
+        $("copiar").textContent = "Link copiado!";
+      };
+      $("iniciar").onclick = () => sock.emit("start");
+      $("passar").onclick = () => sock.emit("pass");
+      $("c6").onchange =
+        $("win").onchange =
+        $("bet").onchange =
+          () =>
+            sock.emit("opt", {
+              c6: $("c6").checked,
+              win: +$("win").value,
+              bet: +$("bet").value,
+            });
+      $("ordenar").onclick = () => {
+        const v = (k) => k.split("-").reduce((x, y) => x + +y, 0);
+        order.sort((a, b) => v(a) - v(b) || a.localeCompare(b));
+        draw();
+      };
+      $("ov").onclick = (e) => {
+        if (e.target.id === "ov" && !(S && S.result)) {
+          $("ov").style.display = "none";
+          pending = null;
+        }
+      };
+      addEventListener("resize", () => S && drawBoard());
+      addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && selKey) {
+          selKey = null;
+          S && draw();
+        }
+      });
 
-/* ---------- som (sintetizado, sem arquivos) ---------- */
-let AC=null,mudo=localStorage.dmudo==='1';
-const ac=()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}return AC};
-addEventListener('pointerdown',ac);
-$('som').textContent=mudo?'🔇':'🔊';
-$('som').onclick=()=>{mudo=!mudo;localStorage.dmudo=mudo?'1':'0';$('som').textContent=mudo?'🔇':'🔊';if(!mudo)clack()};
-function ruido(c,t,dur,freq,vol,type){
- const n=Math.floor(c.sampleRate*dur),buf=c.createBuffer(1,n,c.sampleRate),d=buf.getChannelData(0);
- for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);
- const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();
- s.buffer=buf;f.type=type;f.frequency.value=freq;f.Q.value=1.1;g.gain.value=vol;
- s.connect(f);f.connect(g);g.connect(c.destination);s.start(t)}
-function tom(c,t,f0,f1,dur,vol){
- const o=c.createOscillator(),g=c.createGain();o.type='triangle';
- o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur*.7);
- g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
- o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+dur+.02)}
-function clack(){const c=ac();if(!c||mudo)return;const t=c.currentTime;ruido(c,t,.05,1800,.9,'bandpass');tom(c,t,280,120,.09,.5)}   // peça batendo na mesa
-function knock(){const c=ac();if(!c||mudo)return;const t=c.currentTime;[0,.17].forEach(d=>{ruido(c,t+d,.04,700,.7,'lowpass');tom(c,t+d,170,80,.1,.6)})} // "toc toc" de quem toca
+      /* ---------- som (sintetizado, sem arquivos) ---------- */
+      let AC = null,
+        mudo = localStorage.dmudo === "1";
+      const ac = () => {
+        try {
+          AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+          if (AC.state === "suspended") AC.resume();
+        } catch (e) {}
+        return AC;
+      };
+      addEventListener("pointerdown", ac);
+      $("som").textContent = mudo ? "🔇" : "🔊";
+      $("som").onclick = () => {
+        mudo = !mudo;
+        localStorage.dmudo = mudo ? "1" : "0";
+        $("som").textContent = mudo ? "🔇" : "🔊";
+        if (!mudo) clack();
+      };
+      function ruido(c, t, dur, freq, vol, type) {
+        const n = Math.floor(c.sampleRate * dur),
+          buf = c.createBuffer(1, n, c.sampleRate),
+          d = buf.getChannelData(0);
+        for (let i = 0; i < n; i++)
+          d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+        const s = c.createBufferSource(),
+          f = c.createBiquadFilter(),
+          g = c.createGain();
+        s.buffer = buf;
+        f.type = type;
+        f.frequency.value = freq;
+        f.Q.value = 1.1;
+        g.gain.value = vol;
+        s.connect(f);
+        f.connect(g);
+        g.connect(c.destination);
+        s.start(t);
+      }
+      function tom(c, t, f0, f1, dur, vol) {
+        const o = c.createOscillator(),
+          g = c.createGain();
+        o.type = "triangle";
+        o.frequency.setValueAtTime(f0, t);
+        o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.7);
+        g.gain.setValueAtTime(vol, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        o.connect(g);
+        g.connect(c.destination);
+        o.start(t);
+        o.stop(t + dur + 0.02);
+      }
+      function clack() {
+        const c = ac();
+        if (!c || mudo) return;
+        const t = c.currentTime;
+        ruido(c, t, 0.05, 1800, 0.9, "bandpass");
+        tom(c, t, 280, 120, 0.09, 0.5);
+      } // peça batendo na mesa
+      function knock() {
+        const c = ac();
+        if (!c || mudo) return;
+        const t = c.currentTime;
+        [0, 0.17].forEach((d) => {
+          ruido(c, t + d, 0.04, 700, 0.7, "lowpass");
+          tom(c, t + d, 170, 80, 0.1, 0.6);
+        });
+      } // "toc toc" de quem toca
 
-/* ---------- desenho ---------- */
-const U=20; // 1 unidade da mesa = 20px (peça comum = 4x2 unidades)
-const PH=[[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,1,2,6,7,8]]; // peça deitada: o 6 fica em 2 fileiras de 3 ao longo da peça
-const half=(v,ox)=>PH[v].map(i=>`<circle cx="${ox+10+(i%3)*10}" cy="${10+((i/3)|0)*10}" r="3.4" fill="${PCOL.p}"/>`).join('');
-const body=(a,b)=>`<rect x="1" y="1" width="78" height="38" rx="6" fill="${PCOL.f}" stroke="${PCOL.s}" stroke-width="2"/><line x1="40" y1="6" x2="40" y2="34" stroke="${PCOL.s}" stroke-width="2"/>`+half(a,0)+half(b,40);
-const handSvg=(a,b)=>`<svg width="40" height="80" viewBox="0 0 40 80"><g transform="translate(40 0) rotate(90)">${body(a,b)}</g></svg>`;
-const place=q=>`translate(${q.cx*U} ${q.cy*U}) rotate(${q.rot}) translate(-40 -20)`;
-const fits=(p,v)=>p[0]===v||p[1]===v;
-const selIdx=()=>{if(!selKey||!S)return -1;const[a,b]=selKey.split('-').map(Number);return S.hand.findIndex(p=>p[0]===a&&p[1]===b)};
-function play(i,end,t){pending=null;selKey=null;$('ov').style.display='none';hideTip();const hard=hardOn&&S.hand.length===1;hardOn=false;sock.emit('play',{i,end,t,hard})}
+      /* ---------- desenho ---------- */
+      const U = 20; // 1 unidade da mesa = 20px (peça comum = 4x2 unidades)
+      const PH = [
+        [],
+        [4],
+        [0, 8],
+        [0, 4, 8],
+        [0, 2, 6, 8],
+        [0, 2, 4, 6, 8],
+        [0, 1, 2, 6, 7, 8],
+      ]; // peça deitada: o 6 fica em 2 fileiras de 3 ao longo da peça
+      const half = (v, ox) =>
+        PH[v]
+          .map(
+            (i) =>
+              `<circle cx="${ox + 10 + (i % 3) * 10}" cy="${10 + ((i / 3) | 0) * 10}" r="3.4" fill="${PCOL.p}"/>`,
+          )
+          .join("");
+      const body = (a, b) =>
+        `<rect x="1" y="1" width="78" height="38" rx="6" fill="${PCOL.f}" stroke="${PCOL.s}" stroke-width="2"/><line x1="40" y1="6" x2="40" y2="34" stroke="${PCOL.s}" stroke-width="2"/>` +
+        half(a, 0) +
+        half(b, 40);
+      const handSvg = (a, b) =>
+        `<svg width="40" height="80" viewBox="0 0 40 80"><g transform="translate(40 0) rotate(90)">${body(a, b)}</g></svg>`;
+      const place = (q) =>
+        `translate(${q.cx * U} ${q.cy * U}) rotate(${q.rot}) translate(-40 -20)`;
+      const fits = (p, v) => p[0] === v || p[1] === v;
+      const selIdx = () => {
+        if (!selKey || !S) return -1;
+        const [a, b] = selKey.split("-").map(Number);
+        return S.hand.findIndex((p) => p[0] === a && p[1] === b);
+      };
+      function play(i, end, t) {
+        pending = null;
+        selKey = null;
+        $("ov").style.display = "none";
+        hideTip();
+        const hard = hardOn && S.hand.length === 1;
+        hardOn = false;
+        sock.emit("play", { i, end, t, hard });
+      }
 
-function showTip(e,i){
- const by=S.by[i],x=S.seats[by],t=$('tip');if(!x)return;
- t.textContent=(by===S.you?'Você':x.name)+' jogou · '+S.teamNames[by%2];t.style.display='block';moveTip(e)}
-function moveTip(e){const t=$('tip');t.style.left=Math.min(e.clientX+12,innerWidth-t.offsetWidth-6)+'px';t.style.top=Math.max(e.clientY-34,4)+'px'}
-function hideTip(){$('tip').style.display='none'}
+      function showTip(e, i) {
+        const by = S.by[i],
+          x = S.seats[by],
+          t = $("tip");
+        if (!x) return;
+        t.textContent =
+          (by === S.you ? "Você" : x.name) + " jogou · " + S.teamNames[by % 2];
+        t.style.display = "block";
+        moveTip(e);
+      }
+      function moveTip(e) {
+        const t = $("tip");
+        t.style.left =
+          Math.min(e.clientX + 12, innerWidth - t.offsetWidth - 6) + "px";
+        t.style.top = Math.max(e.clientY - 34, 4) + "px";
+      }
+      function hideTip() {
+        $("tip").style.display = "none";
+      }
 
-// mesa livre: a corrente cresce pelas duas pontas, vira 90° quando o jogador escolhe,
-// e as carroças ficam atravessadas. As posições vêm prontas do servidor.
-function drawBoard(){
- const b=$('board');hideTip();
- if(!S.board.length){b.innerHTML='<div class="vazio">A primeira peça fica no centro da mesa</div>';return}
- let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;
- S.pos.forEach(q=>{x1=Math.min(x1,q.cx-q.w/2);y1=Math.min(y1,q.cy-q.h/2);x2=Math.max(x2,q.cx+q.w/2);y2=Math.max(y2,q.cy+q.h/2)});
- x1-=5;y1-=5;x2+=5;y2+=5;                       // folga para as posições fantasma e as setas caberem sempre
- let w=x2-x1,h=y2-y1;const MW=44,MH=24;          // limite de zoom com poucas peças
- if(w<MW){const c=(x1+x2)/2;x1=c-MW/2;w=MW}
- if(h<MH){const c=(y1+y2)/2;y1=c-MH/2;h=MH}
- const si=selIdx(),gh=si>=0?(S.cand[si]||[]):[];
- let s=`<svg id="bsvg" viewBox="${x1*U} ${y1*U} ${w*U} ${h*U}" preserveAspectRatio="xMidYMid meet">`;
- S.board.forEach((p,i)=>{s+=`<g class="bp" data-i="${i}" transform="${place(S.pos[i])}">${body(p[0],p[1])}</g>`});
- // posições possíveis: peça fantasma + seta mostrando por onde a corrente continua.
- // Cada uma só clica na metade do lado da saída (assim "virar p/ cima" e "p/ baixo" nunca se escondem).
- // As retas vêm primeiro, para as curvas ficarem por cima onde se encostam.
- gh.map((c,k)=>k).sort((p,q)=>(gh[p].t!==0)-(gh[q].t!==0)).forEach(k=>{const c=gh[k];
-  let hx=c.cx-c.w/2,hy=c.cy-c.h/2,hw=c.w,hh=c.h;
-  if(c.t!==0){if(c.fx){hw/=2;if(c.fx>0)hx+=hw}else{hh/=2;if(c.fy>0)hy+=hh}}
-  const ax=c.px,ay=c.py,dx=c.fx,dy=c.fy,pt=(m,n)=>`${(ax+dx*m-dy*n)*U},${(ay+dy*m+dx*n)*U}`;
-  s+=`<g class="gh" data-g="${k}"><g transform="${place(c)}">${body(c.a,c.b)}<rect x="2" y="2" width="76" height="36" rx="6" fill="none" stroke="#e0a526" stroke-width="3" stroke-dasharray="7 4"/></g>`
-   +`<polygon points="${pt(1.6,0)} ${pt(.3,.9)} ${pt(.3,-.9)}" fill="#e0a526" stroke="#6b4423" stroke-width="1.5"/>`
-   +`<rect class="hit" x="${hx*U}" y="${hy*U}" width="${hw*U}" height="${hh*U}" fill="#000" fill-opacity="0"/></g>`});
- b.innerHTML=s+'</svg>';
- b.querySelectorAll('.bp').forEach(el=>{const i=+el.dataset.i;
-  el.onpointerenter=e=>showTip(e,i);el.onpointermove=moveTip;el.onpointerleave=hideTip;
-  el.onclick=e=>{showTip(e,i);clearTimeout(tipTimer);tipTimer=setTimeout(hideTip,1800)}});
- b.querySelectorAll('.gh').forEach(el=>{const c=gh[+el.dataset.g];
-  el.onclick=e=>{e.stopPropagation();play(si,c.e,c.t)};
-  el.ondragover=e=>e.preventDefault();
-  el.ondrop=e=>{e.preventDefault();e.stopPropagation();play(dragIdx!=null?dragIdx:si,c.e,c.t)}});
- b.onclick=e=>{if(selKey&&!e.target.closest('.gh')){selKey=null;draw()}}}
-$('board').ondragover=e=>e.preventDefault();
-$('board').ondrop=e=>{e.preventDefault();const i=dragIdx;dragIdx=null;if(i==null||!S.legal.includes(i))return;
- const cs=S.cand[i]||[];if(cs.length===1)play(i,cs[0].e,cs[0].t)};
+      // mesa livre: a corrente cresce pelas duas pontas, vira 90° quando o jogador escolhe,
+      // e as carroças ficam atravessadas. As posições vêm prontas do servidor.
+      function drawBoard() {
+        const b = $("board");
+        hideTip();
+        if (!S.board.length) {
+          b.innerHTML =
+            '<div class="vazio">A primeira peça fica no centro da mesa</div>';
+          return;
+        }
+        let x1 = 1e9,
+          y1 = 1e9,
+          x2 = -1e9,
+          y2 = -1e9;
+        S.pos.forEach((q) => {
+          x1 = Math.min(x1, q.cx - q.w / 2);
+          y1 = Math.min(y1, q.cy - q.h / 2);
+          x2 = Math.max(x2, q.cx + q.w / 2);
+          y2 = Math.max(y2, q.cy + q.h / 2);
+        });
+        x1 -= 5;
+        y1 -= 5;
+        x2 += 5;
+        y2 += 5; // folga para as posições fantasma e as setas caberem sempre
+        let w = x2 - x1,
+          h = y2 - y1;
+        const MW = 44,
+          MH = 24; // limite de zoom com poucas peças
+        if (w < MW) {
+          const c = (x1 + x2) / 2;
+          x1 = c - MW / 2;
+          w = MW;
+        }
+        if (h < MH) {
+          const c = (y1 + y2) / 2;
+          y1 = c - MH / 2;
+          h = MH;
+        }
+        const si = selIdx(),
+          gh = si >= 0 ? S.cand[si] || [] : [];
+        let s = `<svg id="bsvg" viewBox="${x1 * U} ${y1 * U} ${w * U} ${h * U}" preserveAspectRatio="xMidYMid meet">`;
+        S.board.forEach((p, i) => {
+          s += `<g class="bp" data-i="${i}" transform="${place(S.pos[i])}">${body(p[0], p[1])}</g>`;
+        });
+        // posições possíveis: peça fantasma + seta mostrando por onde a corrente continua.
+        // Cada uma só clica na metade do lado da saída (assim "virar p/ cima" e "p/ baixo" nunca se escondem).
+        // As retas vêm primeiro, para as curvas ficarem por cima onde se encostam.
+        gh.map((c, k) => k)
+          .sort((p, q) => (gh[p].t !== 0) - (gh[q].t !== 0))
+          .forEach((k) => {
+            const c = gh[k];
+            let hx = c.cx - c.w / 2,
+              hy = c.cy - c.h / 2,
+              hw = c.w,
+              hh = c.h;
+            if (c.t !== 0) {
+              if (c.fx) {
+                hw /= 2;
+                if (c.fx > 0) hx += hw;
+              } else {
+                hh /= 2;
+                if (c.fy > 0) hy += hh;
+              }
+            }
+            const ax = c.px,
+              ay = c.py,
+              dx = c.fx,
+              dy = c.fy,
+              pt = (m, n) =>
+                `${(ax + dx * m - dy * n) * U},${(ay + dy * m + dx * n) * U}`;
+            s +=
+              `<g class="gh" data-g="${k}"><g transform="${place(c)}">${body(c.a, c.b)}<rect x="2" y="2" width="76" height="36" rx="6" fill="none" stroke="#e0a526" stroke-width="3" stroke-dasharray="7 4"/></g>` +
+              `<polygon points="${pt(1.6, 0)} ${pt(0.3, 0.9)} ${pt(0.3, -0.9)}" fill="#e0a526" stroke="#6b4423" stroke-width="1.5"/>` +
+              `<rect class="hit" x="${hx * U}" y="${hy * U}" width="${hw * U}" height="${hh * U}" fill="#000" fill-opacity="0"/></g>`;
+          });
+        b.innerHTML = s + "</svg>";
+        b.querySelectorAll(".bp").forEach((el) => {
+          const i = +el.dataset.i;
+          el.onpointerenter = (e) => showTip(e, i);
+          el.onpointermove = moveTip;
+          el.onpointerleave = hideTip;
+          el.onclick = (e) => {
+            showTip(e, i);
+            clearTimeout(tipTimer);
+            tipTimer = setTimeout(hideTip, 1800);
+          };
+        });
+        b.querySelectorAll(".gh").forEach((el) => {
+          const c = gh[+el.dataset.g];
+          el.onclick = (e) => {
+            e.stopPropagation();
+            play(si, c.e, c.t);
+          };
+          el.ondragover = (e) => e.preventDefault();
+          el.ondrop = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            play(dragIdx != null ? dragIdx : si, c.e, c.t);
+          };
+        });
+        b.onclick = (e) => {
+          if (selKey && !e.target.closest(".gh")) {
+            selKey = null;
+            draw();
+          }
+        };
+      }
+      $("board").ondragover = (e) => e.preventDefault();
+      $("board").ondrop = (e) => {
+        e.preventDefault();
+        const i = dragIdx;
+        dragIdx = null;
+        if (i == null || !S.legal.includes(i)) return;
+        const cs = S.cand[i] || [];
+        if (cs.length === 1) play(i, cs[0].e, cs[0].t);
+      };
 
-// nome da dupla: um propõe, o parceiro aceita; depois de aceito, fica fixo
-function drawTeam(){
- const me=S.you,t=me%2,partner=S.seats[(me+2)%4],pr=S.tprop,lock=S.tlock[t];
- const sig=JSON.stringify([lock,pr,!!partner,S.teamNames[t]]);
- if(sig===teamSig)return;teamSig=sig;
- const box=$('tpanel');box.innerHTML='';
- const txt=h=>{const s=document.createElement('span');s.className='pl';s.innerHTML=h;box.appendChild(s)};
- const btn=(l,f,c)=>{const e=document.createElement('button');e.textContent=l;if(c)e.className=c;e.onclick=f;box.appendChild(e)};
- if(lock)return txt('Dupla: <b>'+esc(S.teamNames[t])+'</b> ✓');
- if(!partner)return txt('Quando seu parceiro entrar, vocês escolhem o nome da dupla');
- if(pr){
-  if(pr.ok.includes(me)){txt('Aguardando seu parceiro aceitar “<b>'+esc(pr.name)+'</b>”');btn('Cancelar',()=>sock.emit('tvote',false),'sec')}
-  else{txt('Seu parceiro propôs “<b>'+esc(pr.name)+'</b>”');btn('Aceitar',()=>sock.emit('tvote',true));btn('Recusar',()=>sock.emit('tvote',false),'sec')}
-  return}
- const inp=document.createElement('input');inp.id='tn';inp.maxLength=14;inp.placeholder='Nome da sua dupla';box.appendChild(inp);
- const go=()=>{if(inp.value.trim())sock.emit('tpropose',inp.value)};
- inp.onkeydown=e=>{if(e.key==='Enter')go()};btn('Propor nome',go)}
+      // nome da dupla: um propõe, o parceiro aceita; depois de aceito, fica fixo
+      function drawTeam() {
+        const me = S.you,
+          t = me % 2,
+          partner = S.seats[(me + 2) % 4],
+          pr = S.tprop,
+          lock = S.tlock[t];
+        const sig = JSON.stringify([lock, pr, !!partner, S.teamNames[t]]);
+        if (sig === teamSig) return;
+        teamSig = sig;
+        const box = $("tpanel");
+        box.innerHTML = "";
+        const txt = (h) => {
+          const s = document.createElement("span");
+          s.className = "pl";
+          s.innerHTML = h;
+          box.appendChild(s);
+        };
+        const btn = (l, f, c) => {
+          const e = document.createElement("button");
+          e.textContent = l;
+          if (c) e.className = c;
+          e.onclick = f;
+          box.appendChild(e);
+        };
+        if (lock) return txt("Dupla: <b>" + esc(S.teamNames[t]) + "</b> ✓");
+        if (!partner)
+          return txt(
+            "Quando seu parceiro entrar, vocês escolhem o nome da dupla",
+          );
+        if (pr) {
+          if (pr.ok.includes(me)) {
+            txt(
+              "Aguardando seu parceiro aceitar “<b>" + esc(pr.name) + "</b>”",
+            );
+            btn("Cancelar", () => sock.emit("tvote", false), "sec");
+          } else {
+            txt("Seu parceiro propôs “<b>" + esc(pr.name) + "</b>”");
+            btn("Aceitar", () => sock.emit("tvote", true));
+            btn("Recusar", () => sock.emit("tvote", false), "sec");
+          }
+          return;
+        }
+        const inp = document.createElement("input");
+        inp.id = "tn";
+        inp.maxLength = 14;
+        inp.placeholder = "Nome da sua dupla";
+        box.appendChild(inp);
+        const go = () => {
+          if (inp.value.trim()) sock.emit("tpropose", inp.value);
+        };
+        inp.onkeydown = (e) => {
+          if (e.key === "Enter") go();
+        };
+        btn("Propor nome", go);
+      }
 
-function pill(k,s){
- const e=$('p'+k),x=S.seats[s],nm=x?x.name+(x.on?'':' (offline)'):'vaga';
- e.className='pl'+(S.turn===s&&!S.result&&!S.pick?' vez':'');
- e.textContent=nm+(k===2?' (parceiro)':k===0?' (você)':'')+(S.started?' · '+S.counts[s]+' peças':'');
- // só o dono da mesa, antes de começar, e só em lugar vazio (ou para tirar um bot)
- if(!S.started&&S.you===0){
-  const b=document.createElement('button');b.className='mini';
-  if(!x){b.textContent='+ Bot';b.onclick=()=>sock.emit('addbot',s);e.append(b)}
-  else if(x.bot){b.textContent='×';b.title='Remover bot';b.onclick=()=>sock.emit('rmbot',s);e.append(b)}}}
+      function pill(k, s) {
+        const e = $("p" + k),
+          x = S.seats[s],
+          nm = x ? x.name + (x.on ? "" : " (offline)") : "vaga";
+        e.className =
+          "pl" + (S.turn === s && !S.result && !S.pick ? " vez" : "");
+        e.textContent =
+          nm +
+          (k === 2 ? " (parceiro)" : k === 0 ? " (você)" : "") +
+          (S.started ? " · " + S.counts[s] + " peças" : "");
+        // só o dono da mesa, antes de começar, e só em lugar vazio (ou para tirar um bot)
+        if (!S.started && S.you === 0) {
+          const b = document.createElement("button");
+          b.className = "mini";
+          if (!x) {
+            b.textContent = "+ Bot";
+            b.onclick = () => sock.emit("addbot", s);
+            e.append(b);
+          } else if (x.bot) {
+            b.textContent = "×";
+            b.title = "Remover bot";
+            b.onclick = () => sock.emit("rmbot", s);
+            e.append(b);
+          }
+        }
+      }
 
-function draw(){
- const me=S.you,tn=S.teamNames,nm=i=>S.seats[i]?S.seats[i].name+(S.seats[i].on?'':' (offline)'):'vaga';
- $('entrada').style.display='none';$('mesa').style.display='grid';$('bet').value=S.bet;
- [me,(me+1)%4,(me+2)%4,(me+3)%4].forEach((s,k)=>pill(k,s));
- $('placar').textContent=`${tn[me%2]} ${S.score[me%2]} x ${S.score[1-me%2]} ${tn[1-me%2]} (até ${S.win})`+(S.mult>1?` · rodada valendo ×${S.mult}`:'')+(S.bet?` · aposta ${S.bet} 💰`:'');
- drawTeam();
- const full=S.seats.every(Boolean);
- $('optw').style.display=S.started?'none':'';$('c6').checked=S.c6;$('win').value=S.win;$('c6').disabled=$('win').disabled=me!==0;
- $('iniciar').style.display=!S.started&&me===0?'':'none';$('iniciar').disabled=!full;
- $('ordenar').style.display=$('passar').style.display=S.started?'':'none';$('passar').disabled=!S.canPass;
- if(selIdx()<0)selKey=null;
- $('msg').textContent=!S.started?(full?'Mesa completa. Aguardando o dono iniciar.':'Aguardando jogadores. Compartilhe o link'+(me===0?' ou coloque um bot nas vagas.':'.')+' Seu parceiro é quem senta de frente.'):
-  S.pick?(S.pick.canPick?'Vocês ganharam a rodada! Vejam suas peças e escolham quem começa.':'Aguardando a dupla '+tn[S.pick.team]+' escolher quem começa…'):S.result?'':(S.log?nm(S.log.passou[0])+' tocou. ':'')+(S.turn===me?(S.canPass?'Você não tem peça que sirva ou caiba na mesa: clique em Tocar.':S.mustSix?'Sua vez: jogue a carroça de sena (6-6).':selKey?'Escolha onde colocar: clique numa posição tracejada na mesa.':'Sua vez: clique numa peça para escolher onde colocá-la (ou arraste).'):'Vez de '+nm(S.turn)+'.');
- drawBoard();drawPick();
- const lastP=S.started&&!S.result&&!S.pick&&S.turn===me&&S.hand.length===1&&S.legal.length>0;
- if(!lastP)hardOn=false;fxRefresh(lastP&&P.owned.includes('forca'));$('forca').style.display=lastP&&P.owned.includes('forca')?'':'none';$('forca').classList.toggle('on',hardOn);$('forca').textContent=hardOn?'💥 Com força: LIGADO':'💥 Bater com força';
- const keys=S.hand.map(p=>p[0]+'-'+p[1]);order=order.filter(k=>keys.includes(k));keys.forEach(k=>order.includes(k)||order.push(k));
- $('hand').innerHTML='';
- order.forEach((k,pos)=>{const [a,b]=k.split('-').map(Number),i=S.hand.findIndex(p=>p[0]===a&&p[1]===b),ok=S.legal.includes(i);
-  const el=document.createElement('button');el.className='pc '+(S.legal.length?(ok?'ok':'no'):'')+(k===selKey?' sel':'');el.draggable=true;el.innerHTML=handSvg(a,b);
-  el.ondragstart=e=>{e.dataTransfer.setData('t',pos);dragIdx=i;if(ok){selKey=k;drawBoard()}};   // mostra onde dá para soltar
-  el.ondragend=()=>{dragIdx=null;if(selKey){selKey=null;drawBoard()}};
-  el.ondragover=e=>e.preventDefault();
-  el.ondrop=e=>{const f=+e.dataTransfer.getData('t');dragIdx=null;selKey=null;order.splice(pos,0,order.splice(f,1)[0]);draw()};
-  el.onclick=()=>{if(!ok)return;const cs=S.cand[i]||[];
-   if(cs.length===1)return play(i,cs[0].e,cs[0].t);   // só um lugar possível: joga direto
-   selKey=selKey===k?null:k;draw()};
-  $('hand').appendChild(el)});
- if(S.result)resultGate();
- else if(!pending)$('ov').style.display='none'}
-sock.on('state',s=>{
- if(!S)$('pov').style.display='none';S=s;if(!location.pathname.startsWith('/sala/'))history.replaceState(0,'','/sala/'+s.code);
- const key=s.round+':'+s.seq;
- const fresh=lastKey!==null&&key!==lastKey&&s.seq>0;
- if(fresh){if(s.result&&s.result.hard)slamPending=true;else s.last==='pass'?knock():clack()}   // som de quem jogou ou tocou (bater com força tem som próprio)
- lastKey=key;draw()});
+      function draw() {
+        const me = S.you,
+          tn = S.teamNames,
+          nm = (i) =>
+            S.seats[i]
+              ? S.seats[i].name + (S.seats[i].on ? "" : " (offline)")
+              : "vaga";
+        $("entrada").style.display = "none";
+        $("mesa").style.display = "grid";
+        $("bet").value = S.bet;
+        [me, (me + 1) % 4, (me + 2) % 4, (me + 3) % 4].forEach((s, k) =>
+          pill(k, s),
+        );
+        $("placar").textContent =
+          `${tn[me % 2]} ${S.score[me % 2]} x ${S.score[1 - (me % 2)]} ${tn[1 - (me % 2)]} (até ${S.win})` +
+          (S.mult > 1 ? ` · rodada valendo ×${S.mult}` : "") +
+          (S.bet ? ` · aposta ${S.bet} 💰` : "");
+        drawTeam();
+        const full = S.seats.every(Boolean);
+        $("optw").style.display = S.started ? "none" : "";
+        $("c6").checked = S.c6;
+        $("win").value = S.win;
+        $("c6").disabled = $("win").disabled = me !== 0;
+        $("iniciar").style.display = !S.started && me === 0 ? "" : "none";
+        $("iniciar").disabled = !full;
+        $("ordenar").style.display = $("passar").style.display = S.started
+          ? ""
+          : "none";
+        $("passar").disabled = !S.canPass;
+        if (selIdx() < 0) selKey = null;
+        $("msg").textContent = !S.started
+          ? full
+            ? "Mesa completa. Aguardando o dono iniciar."
+            : "Aguardando jogadores. Compartilhe o link" +
+              (me === 0 ? " ou coloque um bot nas vagas." : ".") +
+              " Seu parceiro é quem senta de frente."
+          : S.pick
+            ? S.pick.canPick
+              ? "Vocês ganharam a rodada! Vejam suas peças e escolham quem começa."
+              : "Aguardando a dupla " +
+                tn[S.pick.team] +
+                " escolher quem começa…"
+            : S.result
+              ? ""
+              : (S.log ? nm(S.log.passou[0]) + " tocou. " : "") +
+                (S.turn === me
+                  ? S.canPass
+                    ? "Você não tem peça que sirva ou caiba na mesa: clique em Tocar."
+                    : S.mustSix
+                      ? "Sua vez: jogue a carroça de sena (6-6)."
+                      : selKey
+                        ? "Escolha onde colocar: clique numa posição tracejada na mesa."
+                        : "Sua vez: clique numa peça para escolher onde colocá-la (ou arraste)."
+                  : "Vez de " + nm(S.turn) + ".");
+        drawBoard();
+        drawPick();
+        const lastP =
+          S.started &&
+          !S.result &&
+          !S.pick &&
+          S.turn === me &&
+          S.hand.length === 1 &&
+          S.legal.length > 0;
+        if (!lastP) hardOn = false;
+        fxRefresh(lastP && P.owned.includes("forca"));
+        $("forca").style.display =
+          lastP && P.owned.includes("forca") ? "" : "none";
+        $("forca").classList.toggle("on", hardOn);
+        $("forca").textContent = hardOn
+          ? "💥 Com força: LIGADO"
+          : "💥 Bater com força";
+        const keys = S.hand.map((p) => p[0] + "-" + p[1]);
+        order = order.filter((k) => keys.includes(k));
+        keys.forEach((k) => order.includes(k) || order.push(k));
+        $("hand").innerHTML = "";
+        order.forEach((k, pos) => {
+          const [a, b] = k.split("-").map(Number),
+            i = S.hand.findIndex((p) => p[0] === a && p[1] === b),
+            ok = S.legal.includes(i);
+          const el = document.createElement("button");
+          el.className =
+            "pc " +
+            (S.legal.length ? (ok ? "ok" : "no") : "") +
+            (k === selKey ? " sel" : "");
+          el.draggable = true;
+          el.innerHTML = handSvg(a, b);
+          el.ondragstart = (e) => {
+            e.dataTransfer.setData("t", pos);
+            dragIdx = i;
+            if (ok) {
+              selKey = k;
+              drawBoard();
+            }
+          }; // mostra onde dá para soltar
+          el.ondragend = () => {
+            dragIdx = null;
+            if (selKey) {
+              selKey = null;
+              drawBoard();
+            }
+          };
+          el.ondragover = (e) => e.preventDefault();
+          el.ondrop = (e) => {
+            const f = +e.dataTransfer.getData("t");
+            dragIdx = null;
+            selKey = null;
+            order.splice(pos, 0, order.splice(f, 1)[0]);
+            draw();
+          };
+          el.onclick = () => {
+            if (!ok) return;
+            const cs = S.cand[i] || [];
+            if (cs.length === 1) return play(i, cs[0].e, cs[0].t); // só um lugar possível: joga direto
+            selKey = selKey === k ? null : k;
+            draw();
+          };
+          $("hand").appendChild(el);
+        });
+        if (S.result) resultGate();
+        else if (!pending) $("ov").style.display = "none";
+      }
+      sock.on("state", (s) => {
+        if (!S) $("pov").style.display = "none";
+        S = s;
+        if (!location.pathname.startsWith("/sala/"))
+          history.replaceState(0, "", "/sala/" + s.code);
+        const key = s.round + ":" + s.seq;
+        const fresh = lastKey !== null && key !== lastKey && s.seq > 0;
+        if (fresh) {
+          if (s.result && s.result.hard) slamPending = true;
+          else s.last === "pass" ? knock() : clack();
+        } // som de quem jogou ou tocou (bater com força tem som próprio)
+        lastKey = key;
+        draw();
+      });
 
-/* ---------- escolher quem começa (com a rodada já aberta) ---------- */
-function drawPick(){const p=S.pick,b=$('pickw');
- if(!p||!p.canPick){b.style.display='none';b.innerHTML='';return}
- b.style.display='';b.innerHTML='<b>Quem da dupla começa?</b> ';
- [p.team,p.team+2].filter(i=>S.seats[i]).forEach(i=>{const x=document.createElement('button');x.textContent=i===S.you?'Eu começo':S.seats[i].name+' começa';x.onclick=()=>sock.emit('pick',i);b.appendChild(x)})}
+      /* ---------- escolher quem começa (com a rodada já aberta) ---------- */
+      function drawPick() {
+        const p = S.pick,
+          b = $("pickw");
+        if (!p || !p.canPick) {
+          b.style.display = "none";
+          b.innerHTML = "";
+          return;
+        }
+        b.style.display = "";
+        b.innerHTML = "<b>Quem da dupla começa?</b> ";
+        [p.team, p.team + 2]
+          .filter((i) => S.seats[i])
+          .forEach((i) => {
+            const x = document.createElement("button");
+            x.textContent =
+              i === S.you ? "Eu começo" : S.seats[i].name + " começa";
+            x.onclick = () => sock.emit("pick", i);
+            b.appendChild(x);
+          });
+      }
 
-/* ---------- bater com força ---------- */
-let hardOn=false,slamPending=false,slamKey='',slamUntil=0,slamTm=0,fxRaf=0;
-$('forca').onclick=()=>{hardOn=!hardOn;draw()};
-function slam(){const c=ac();if(!c||mudo)return;const t=c.currentTime;
- ruido(c,t,.2,900,1.4,'lowpass');ruido(c,t,.07,3500,1.1,'highpass');tom(c,t,150,35,.5,1);tom(c,t+.02,90,30,.65,.9);ruido(c,t+.1,.35,300,.6,'lowpass')}
-function slamFx(at,fxid){const F=FX[fxid]||FX.padrao;
- slam();
- const cv=$('fx'),dpr=window.devicePixelRatio||1,W=innerWidth,H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;
- const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
- let x=W/2,y=H/2;
- try{const svg=$('bsvg');
-  if(svg&&at){const p=svg.createSVGPoint();p.x=at.cx*U;p.y=at.cy*U;const q=p.matrixTransform(svg.getScreenCTM());x=q.x;y=q.y}
-  else{const r=$('board').getBoundingClientRect();x=r.left+r.width/2;y=r.top+r.height/2}}catch(e){}
- const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
- const fl=$('flash');fl.style.transition='none';fl.style.opacity=calm?.3:.9;requestAnimationFrame(()=>{fl.style.transition='opacity .5s ease-out';fl.style.opacity=0});
- if(!calm){const m=$('mesa');m.classList.remove('shake');void m.offsetWidth;m.classList.add('shake');setTimeout(()=>m.classList.remove('shake'),650)}
- const cor=F.cor;
- const sp=Array.from({length:calm?0:70},()=>{const a=Math.random()*6.283,v=3+Math.random()*9;return{x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-2,l:1,d:.012+Math.random()*.02,r:2+Math.random()*3,c:cor[(Math.random()*4)|0]}});
- const t0=performance.now();cancelAnimationFrame(fxRaf);
- const loop=now=>{const t=(now-t0)/1000;g.clearRect(0,0,W,H);
-  for(let i=0;i<3;i++){const tt=t-i*.12;if(tt<0||tt>.7)continue;g.beginPath();g.arc(x,y,tt*420,0,6.283);g.strokeStyle=`rgba(${F.ring},${1-tt/.7})`;g.lineWidth=8*(1-tt/.7)+1;g.stroke()}
-  sp.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.35;p.vx*=.98;p.l-=p.d;if(p.l<=0)return;g.globalAlpha=p.l;g.fillStyle=p.c;g.beginPath();g.arc(p.x,p.y,p.r,0,6.283);g.fill()});
-  g.globalAlpha=t<1?1:Math.max(0,(1.35-t)/.35);
-  if(g.globalAlpha>0){const k=1+Math.max(0,.4-t)*1.5;g.save();g.translate(x,y-70-Math.min(t,1)*30);g.scale(k,k);g.font='900 40px system-ui,sans-serif';g.textAlign='center';g.lineWidth=7;g.lineJoin='round';g.strokeStyle=F.st;g.fillStyle=F.fill;g.strokeText(F.txt,0,0);g.fillText(F.txt,0,0);g.restore()}
-  g.globalAlpha=1;
-  if(t<1.4)fxRaf=requestAnimationFrame(loop);else g.clearRect(0,0,W,H)};
- fxRaf=requestAnimationFrame(loop)}
-// bateu com força: mostra o efeito na mesa e só depois abre a tela de resultado
-function resultGate(){const r=S.result;
- if(r.hard){
-  if(slamPending){slamPending=false;slamUntil=Date.now()+1500;slamFx(r.at,S.result&&S.result.fx)}
-  const w=slamUntil-Date.now();
-  if(w>0){$('ov').style.display='none';clearTimeout(slamTm);slamTm=setTimeout(()=>{if(S&&S.result)showResult()},w);return}}
- showResult()}
+      /* ---------- bater com força ---------- */
+      let hardOn = false,
+        slamPending = false,
+        slamKey = "",
+        slamUntil = 0,
+        slamTm = 0,
+        fxRaf = 0;
+      $("forca").onclick = () => {
+        hardOn = !hardOn;
+        draw();
+      };
+      function slam() {
+        const c = ac();
+        if (!c || mudo) return;
+        const t = c.currentTime;
+        ruido(c, t, 0.2, 900, 1.4, "lowpass");
+        ruido(c, t, 0.07, 3500, 1.1, "highpass");
+        tom(c, t, 150, 35, 0.5, 1);
+        tom(c, t + 0.02, 90, 30, 0.65, 0.9);
+        ruido(c, t + 0.1, 0.35, 300, 0.6, "lowpass");
+      }
+      function slamFx(at, fxid) {
+        const F = FX[fxid] || FX.padrao;
+        slam();
+        const cv = $("fx"),
+          dpr = window.devicePixelRatio || 1,
+          W = innerWidth,
+          H = innerHeight;
+        cv.width = W * dpr;
+        cv.height = H * dpr;
+        const g = cv.getContext("2d");
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        let x = W / 2,
+          y = H / 2;
+        try {
+          const svg = $("bsvg");
+          if (svg && at) {
+            const p = svg.createSVGPoint();
+            p.x = at.cx * U;
+            p.y = at.cy * U;
+            const q = p.matrixTransform(svg.getScreenCTM());
+            x = q.x;
+            y = q.y;
+          } else {
+            const r = $("board").getBoundingClientRect();
+            x = r.left + r.width / 2;
+            y = r.top + r.height / 2;
+          }
+        } catch (e) {}
+        const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+        const fl = $("flash");
+        fl.style.transition = "none";
+        fl.style.opacity = calm ? 0.3 : 0.9;
+        requestAnimationFrame(() => {
+          fl.style.transition = "opacity .5s ease-out";
+          fl.style.opacity = 0;
+        });
+        if (!calm) {
+          const m = $("mesa");
+          m.classList.remove("shake");
+          void m.offsetWidth;
+          m.classList.add("shake");
+          setTimeout(() => m.classList.remove("shake"), 650);
+        }
+        const cor = F.cor;
+        const sp = Array.from({ length: calm ? 0 : 70 }, () => {
+          const a = Math.random() * 6.283,
+            v = 3 + Math.random() * 9;
+          return {
+            x,
+            y,
+            vx: Math.cos(a) * v,
+            vy: Math.sin(a) * v - 2,
+            l: 1,
+            d: 0.012 + Math.random() * 0.02,
+            r: 2 + Math.random() * 3,
+            c: cor[(Math.random() * 4) | 0],
+          };
+        });
+        const t0 = performance.now();
+        cancelAnimationFrame(fxRaf);
+        const loop = (now) => {
+          const t = (now - t0) / 1000;
+          g.clearRect(0, 0, W, H);
+          for (let i = 0; i < 3; i++) {
+            const tt = t - i * 0.12;
+            if (tt < 0 || tt > 0.7) continue;
+            g.beginPath();
+            g.arc(x, y, tt * 420, 0, 6.283);
+            g.strokeStyle = `rgba(${F.ring},${1 - tt / 0.7})`;
+            g.lineWidth = 8 * (1 - tt / 0.7) + 1;
+            g.stroke();
+          }
+          sp.forEach((p) => {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.35;
+            p.vx *= 0.98;
+            p.l -= p.d;
+            if (p.l <= 0) return;
+            g.globalAlpha = p.l;
+            g.fillStyle = p.c;
+            g.beginPath();
+            g.arc(p.x, p.y, p.r, 0, 6.283);
+            g.fill();
+          });
+          g.globalAlpha = t < 1 ? 1 : Math.max(0, (1.35 - t) / 0.35);
+          if (g.globalAlpha > 0) {
+            const k = 1 + Math.max(0, 0.4 - t) * 1.5;
+            g.save();
+            g.translate(x, y - 70 - Math.min(t, 1) * 30);
+            g.scale(k, k);
+            g.font = "900 40px system-ui,sans-serif";
+            g.textAlign = "center";
+            g.lineWidth = 7;
+            g.lineJoin = "round";
+            g.strokeStyle = F.st;
+            g.fillStyle = F.fill;
+            g.strokeText(F.txt, 0, 0);
+            g.fillText(F.txt, 0, 0);
+            g.restore();
+          }
+          g.globalAlpha = 1;
+          if (t < 1.4) fxRaf = requestAnimationFrame(loop);
+          else g.clearRect(0, 0, W, H);
+        };
+        fxRaf = requestAnimationFrame(loop);
+      }
+      // bateu com força: mostra o efeito na mesa e só depois abre a tela de resultado
+      function resultGate() {
+        const r = S.result;
+        if (r.hard) {
+          if (slamPending) {
+            slamPending = false;
+            slamUntil = Date.now() + 1500;
+            slamFx(r.at, S.result && S.result.fx);
+          }
+          const w = slamUntil - Date.now();
+          if (w > 0) {
+            $("ov").style.display = "none";
+            clearTimeout(slamTm);
+            slamTm = setTimeout(() => {
+              if (S && S.result) showResult();
+            }, w);
+            return;
+          }
+        }
+        showResult();
+      }
 
-/* ---------- fim de rodada / partida ---------- */
-const KIND={'batida simples':'uma batida simples','carroça':'uma carroça','lá-e-lô':'um lá-e-lô','cruzada':'uma cruzada'};
-const pts=n=>n+(n===1?' ponto':' pontos');
-function showResult(){
- const r=S.result,me=S.you,tn=S.teamNames,T=t=>'<b>'+esc(tn[t])+'</b>',
-  nm=i=>S.seats[i]?esc(S.seats[i].name):'vaga',who=i=>i===me?'Você':nm(i);
- const hands=r.hands.map((h,s)=>`<div class="hl${s===r.seat?' w':''}">${s===r.seat?'⭐ ':''}${who(s)} <small>(${esc(tn[s%2])})</small>: ${h.length?h.map(p=>p.join('-')).join(' ')+' · '+r.sums[s]+' pts':'sem peças'}</div>`).join('');
- let head,sub;
- const banner=S.over?`<div class="bn">🏆 Dupla vencedora: ${T(r.winnerTeam)}!</div>`:'';
- const apo=r.bet&&r.team!==null?`<div class="bn">${r.team===me%2?'Você ganhou':'Você perdeu'} ${r.bet} 💰 nesta rodada</div>`:'';
- if(r.team===null){head='🤝 Jogo trancado e empatado';sub=`Ninguém pontua. A próxima rodada vale <b>×${r.nextMult}</b>.`}
- else if(r.kind==='tranca'){head=`🔒 Jogo trancado! ${who(r.seat)} ficou com menos pontos na mão (${r.sums[r.seat]})`;sub=`${T(r.team)} ganha <b>${pts(r.pts)}</b>`+(r.mult>1?` (${r.base} × ${r.mult} da rodada dobrada)`:'')+'.'}
- else{head=`🎉 ${who(r.seat)} bateu com ${KIND[r.kind]}${S.over?' e fechou o jogo':''}${r.hard?' — com força! 💥':'!'}`;sub=`${T(r.team)} faz <b>${pts(r.pts)}</b>`+(r.mult>1?` (${r.base} × ${r.mult} da rodada dobrada)`:'')+'.'}
- const m=me%2,sc=`<div class="sc">${esc(tn[m])} <b>${S.score[m]}</b> x <b>${S.score[1-m]}</b> ${esc(tn[1-m])}</div>`;
- let nxt='',dis='';
- if(!S.over){nxt=r.team===null?`<div>Quem começa a próxima rodada: <b>${r.starter===me?'Você':nm(r.starter)}</b></div>`
-  :`<div>${T(r.team)} escolhe quem começa quando a próxima rodada abrir.</div>`}
- $('ovc').innerHTML=banner+`<div class="hd">${head}</div><div>${sub}</div>${apo}${sc}<div class="hs">${hands}</div>${nxt}<button id="nx"${dis}>${S.over?'Nova partida':'Próxima rodada'}</button>`;
- $('ov').style.display='grid';
-  $('nx').onclick=()=>{$('ov').style.display='none';sock.emit('next')}}
+      /* ---------- fim de rodada / partida ---------- */
+      const KIND = {
+        "batida simples": "uma batida simples",
+        carroça: "uma carroça",
+        "lá-e-lô": "um lá-e-lô",
+        cruzada: "uma cruzada",
+      };
+      const pts = (n) => n + (n === 1 ? " ponto" : " pontos");
+      function showResult() {
+        const r = S.result,
+          me = S.you,
+          tn = S.teamNames,
+          T = (t) => "<b>" + esc(tn[t]) + "</b>",
+          nm = (i) => (S.seats[i] ? esc(S.seats[i].name) : "vaga"),
+          who = (i) => (i === me ? "Você" : nm(i));
+        const hands = r.hands
+          .map(
+            (h, s) =>
+              `<div class="hl${s === r.seat ? " w" : ""}">${s === r.seat ? "⭐ " : ""}${who(s)} <small>(${esc(tn[s % 2])})</small>: ${h.length ? h.map((p) => p.join("-")).join(" ") + " · " + r.sums[s] + " pts" : "sem peças"}</div>`,
+          )
+          .join("");
+        let head, sub;
+        const banner = S.over
+          ? `<div class="bn">🏆 Dupla vencedora: ${T(r.winnerTeam)}!</div>`
+          : "";
+        const apo =
+          r.bet && r.team !== null
+            ? `<div class="bn">${r.team === me % 2 ? "Você ganhou" : "Você perdeu"} ${r.bet} 💰 nesta rodada</div>`
+            : "";
+        if (r.team === null) {
+          head = "🤝 Jogo trancado e empatado";
+          sub = `Ninguém pontua. A próxima rodada vale <b>×${r.nextMult}</b>.`;
+        } else if (r.kind === "tranca") {
+          head = `🔒 Jogo trancado! ${who(r.seat)} ficou com menos pontos na mão (${r.sums[r.seat]})`;
+          sub =
+            `${T(r.team)} ganha <b>${pts(r.pts)}</b>` +
+            (r.mult > 1 ? ` (${r.base} × ${r.mult} da rodada dobrada)` : "") +
+            ".";
+        } else {
+          head = `🎉 ${who(r.seat)} bateu com ${KIND[r.kind]}${S.over ? " e fechou o jogo" : ""}${r.hard ? " — com força! 💥" : "!"}`;
+          sub =
+            `${T(r.team)} faz <b>${pts(r.pts)}</b>` +
+            (r.mult > 1 ? ` (${r.base} × ${r.mult} da rodada dobrada)` : "") +
+            ".";
+        }
+        const m = me % 2,
+          sc = `<div class="sc">${esc(tn[m])} <b>${S.score[m]}</b> x <b>${S.score[1 - m]}</b> ${esc(tn[1 - m])}</div>`;
+        let nxt = "",
+          dis = "";
+        if (!S.over) {
+          nxt =
+            r.team === null
+              ? `<div>Quem começa a próxima rodada: <b>${r.starter === me ? "Você" : nm(r.starter)}</b></div>`
+              : `<div>${T(r.team)} escolhe quem começa quando a próxima rodada abrir.</div>`;
+        }
+        $("ovc").innerHTML =
+          banner +
+          `<div class="hd">${head}</div><div>${sub}</div>${apo}${sc}<div class="hs">${hands}</div>${nxt}<button id="nx"${dis}>${S.over ? "Nova partida" : "Próxima rodada"}</button>`;
+        $("ov").style.display = "grid";
+        $("nx").onclick = () => {
+          $("ov").style.display = "none";
+          sock.emit("next");
+        };
+      }
 
-/* ---------- jukebox ---------- */
-let JB=null,off=0,yt=null,ytReady=false,curId=null,apiP=null,startT=0;
-let jbVol=+(localStorage.djv||60),jbMute=localStorage.djm==='1';
-const A=$('jba'),jmsg=t=>{$('jbmsg').textContent=t||''};
-$('jbvol').value=jbVol;$('jbmute').textContent=jbMute?'🔇':'🔊';
-$('jbb').onclick=()=>{const o=$('jbp').classList.toggle('off');$('jbb').classList.toggle('on',!o)};
-const jpos=()=>JB?Math.max(0,(Date.now()+off-JB.t0)/1000):0;
-function applyVol(){try{if(ytReady){yt.setVolume(jbVol);jbMute?yt.mute():yt.unMute()}}catch(e){}A.volume=jbVol/100;A.muted=jbMute}
-$('jbvol').oninput=()=>{jbVol=+$('jbvol').value;localStorage.djv=jbVol;applyVol()};
-$('jbmute').onclick=()=>{jbMute=!jbMute;localStorage.djm=jbMute?'1':'0';$('jbmute').textContent=jbMute?'🔇':'🔊';applyVol()};
-$('jbskip').onclick=()=>sock.emit('jbskip');
-const needTap=()=>{$('jbstart').hidden=false;$('jbb').classList.add('pulse')};
-const noTap=()=>{$('jbstart').hidden=true;$('jbb').classList.remove('pulse')};
-$('jbstart').onclick=()=>{noTap();const n=JB&&JB.now;if(!n)return;
- if(n.kind==='yt'&&ytReady){try{yt.seekTo(jpos(),true);yt.playVideo()}catch(e){}}
- else if(n.kind==='audio'){try{A.currentTime=Math.min(jpos(),A.duration||1e9)}catch(e){}A.play().catch(()=>{})}};
-function loadAPI(){if(window.YT&&YT.Player)return Promise.resolve();
- return apiP||(apiP=new Promise(ok=>{window.onYouTubeIframeAPIReady=ok;const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';
-  sc.onerror=()=>{apiP=null;jmsg('Não consegui carregar o player do YouTube.')};document.head.appendChild(sc)}))}
-function ensureYT(){loadAPI().then(()=>{if(yt)return;
- yt=new YT.Player('jbplayer',{width:'100%',height:'200',playerVars:{playsinline:1,controls:0,disablekb:1,rel:0,origin:location.origin},events:{
-  onReady:()=>{ytReady=true;applyVol();if(JB&&JB.now&&JB.now.kind==='yt'){curId=null;jbSync()}},
-  onStateChange:e=>{if(e.data===1){clearTimeout(startT);noTap()}else if(e.data===0&&curId)sock.emit('jbend',curId)},
-  onError:()=>{jmsg('Uma música não pôde tocar (vídeo bloqueado ou removido). Pulando…');if(curId)sock.emit('jbend',curId)}}})})}
-function stopAll(){clearTimeout(startT);noTap();try{if(ytReady)yt.stopVideo()}catch(e){}A.onerror=A.onended=A.onloadedmetadata=null;A.pause();A.removeAttribute('src')}
-function playYT(n){if(!ytReady){ensureYT();return}
- try{yt.loadVideoById({videoId:n.ref,startSeconds:jpos()});applyVol()}catch(e){}
- clearTimeout(startT);startT=setTimeout(()=>{try{const st=yt.getPlayerState();if(st!==1&&st!==3)needTap()}catch(e){}},3000)}
-function playAudio(n){A.src=n.ref;applyVol();
- A.onloadedmetadata=()=>{try{A.currentTime=Math.min(jpos(),Math.max(0,(A.duration||0)-.1))}catch(e){}};
- A.onended=()=>{if(curId)sock.emit('jbend',curId)};
- A.onerror=()=>{jmsg('Esse link de áudio não funcionou. Pulando…');if(curId)sock.emit('jbend',curId)};
- A.play().catch(needTap)}
-function jbSync(){const n=JB&&JB.now;
- if(!n){curId=null;stopAll();return}
- if(curId===n.id)return;
- curId=n.id;stopAll();n.kind==='yt'?playYT(n):playAudio(n)}
-function jbDraw(){if(!JB)return;const n=JB.now,me=S?S.you:-1;
- $('jbnow').textContent=n?'▶ '+n.title+' · '+n.by:'Nada tocando. Adicione uma música!';$('jbskip').disabled=!n;
- const q=$('jbq');q.innerHTML='';
- JB.q.forEach(it=>{const row=document.createElement('div'),t=document.createElement('span');row.className='jq';t.textContent=it.title+' · '+it.by;row.appendChild(t);
-  if(it.seat===me||me===0){const b=document.createElement('button');b.className='mini';b.textContent='×';b.title='Tirar da fila';b.onclick=()=>sock.emit('jbdel',it.id);row.appendChild(b)}
-  q.appendChild(row)})}
-sock.on('jb',j=>{JB=j;off=j.ts-Date.now();jbSync();jbDraw()});
+      /* ---------- jukebox ---------- */
+      let JB = null,
+        off = 0,
+        yt = null,
+        ytReady = false,
+        curId = null,
+        apiP = null,
+        startT = 0;
+      let jbVol = +(localStorage.djv || 60),
+        jbMute = localStorage.djm === "1";
+      const A = $("jba"),
+        jmsg = (t) => {
+          $("jbmsg").textContent = t || "";
+        };
+      $("jbvol").value = jbVol;
+      $("jbmute").textContent = jbMute ? "🔇" : "🔊";
+      $("jbb").onclick = () => {
+        const o = $("jbp").classList.toggle("off");
+        $("jbb").classList.toggle("on", !o);
+      };
+      const jpos = () =>
+        JB ? Math.max(0, (Date.now() + off - JB.t0) / 1000) : 0;
+      function applyVol() {
+        try {
+          if (ytReady) {
+            yt.setVolume(jbVol);
+            jbMute ? yt.mute() : yt.unMute();
+          }
+        } catch (e) {}
+        A.volume = jbVol / 100;
+        A.muted = jbMute;
+      }
+      $("jbvol").oninput = () => {
+        jbVol = +$("jbvol").value;
+        localStorage.djv = jbVol;
+        applyVol();
+      };
+      $("jbmute").onclick = () => {
+        jbMute = !jbMute;
+        localStorage.djm = jbMute ? "1" : "0";
+        $("jbmute").textContent = jbMute ? "🔇" : "🔊";
+        applyVol();
+      };
+      $("jbskip").onclick = () => sock.emit("jbskip");
+      const needTap = () => {
+        $("jbstart").hidden = false;
+        $("jbb").classList.add("pulse");
+      };
+      const noTap = () => {
+        $("jbstart").hidden = true;
+        $("jbb").classList.remove("pulse");
+      };
+      $("jbstart").onclick = () => {
+        noTap();
+        const n = JB && JB.now;
+        if (!n) return;
+        if (n.kind === "yt" && ytReady) {
+          try {
+            yt.seekTo(jpos(), true);
+            yt.playVideo();
+          } catch (e) {}
+        } else if (n.kind === "audio") {
+          try {
+            A.currentTime = Math.min(jpos(), A.duration || 1e9);
+          } catch (e) {}
+          A.play().catch(() => {});
+        }
+      };
+      function loadAPI() {
+        if (window.YT && YT.Player) return Promise.resolve();
+        return (
+          apiP ||
+          (apiP = new Promise((ok) => {
+            window.onYouTubeIframeAPIReady = ok;
+            const sc = document.createElement("script");
+            sc.src = "https://www.youtube.com/iframe_api";
+            sc.onerror = () => {
+              apiP = null;
+              jmsg("Não consegui carregar o player do YouTube.");
+            };
+            document.head.appendChild(sc);
+          }))
+        );
+      }
+      function ensureYT() {
+        loadAPI().then(() => {
+          if (yt) return;
+          yt = new YT.Player("jbplayer", {
+            width: "100%",
+            height: "200",
+            playerVars: {
+              playsinline: 1,
+              controls: 0,
+              disablekb: 1,
+              rel: 0,
+              origin: location.origin,
+            },
+            events: {
+              onReady: () => {
+                ytReady = true;
+                applyVol();
+                if (JB && JB.now && JB.now.kind === "yt") {
+                  curId = null;
+                  jbSync();
+                }
+              },
+              onStateChange: (e) => {
+                if (e.data === 1) {
+                  clearTimeout(startT);
+                  noTap();
+                } else if (e.data === 0 && curId) sock.emit("jbend", curId);
+              },
+              onError: () => {
+                jmsg(
+                  "Uma música não pôde tocar (vídeo bloqueado ou removido). Pulando…",
+                );
+                if (curId) sock.emit("jbend", curId);
+              },
+            },
+          });
+        });
+      }
+      function stopAll() {
+        clearTimeout(startT);
+        noTap();
+        try {
+          if (ytReady) yt.stopVideo();
+        } catch (e) {}
+        A.onerror = A.onended = A.onloadedmetadata = null;
+        A.pause();
+        A.removeAttribute("src");
+      }
+      function playYT(n) {
+        if (!ytReady) {
+          ensureYT();
+          return;
+        }
+        try {
+          yt.loadVideoById({ videoId: n.ref, startSeconds: jpos() });
+          applyVol();
+        } catch (e) {}
+        clearTimeout(startT);
+        startT = setTimeout(() => {
+          try {
+            const st = yt.getPlayerState();
+            if (st !== 1 && st !== 3) needTap();
+          } catch (e) {}
+        }, 3000);
+      }
+      function playAudio(n) {
+        A.src = n.ref;
+        applyVol();
+        A.onloadedmetadata = () => {
+          try {
+            A.currentTime = Math.min(
+              jpos(),
+              Math.max(0, (A.duration || 0) - 0.1),
+            );
+          } catch (e) {}
+        };
+        A.onended = () => {
+          if (curId) sock.emit("jbend", curId);
+        };
+        A.onerror = () => {
+          jmsg("Esse link de áudio não funcionou. Pulando…");
+          if (curId) sock.emit("jbend", curId);
+        };
+        A.play().catch(needTap);
+      }
+      function jbSync() {
+        const n = JB && JB.now;
+        if (!n) {
+          curId = null;
+          stopAll();
+          return;
+        }
+        if (curId === n.id) return;
+        curId = n.id;
+        stopAll();
+        n.kind === "yt" ? playYT(n) : playAudio(n);
+      }
+      function jbDraw() {
+        if (!JB) return;
+        const n = JB.now,
+          me = S ? S.you : -1;
+        $("jbnow").textContent = n
+          ? "▶ " + n.title + " · " + n.by
+          : "Nada tocando. Adicione uma música!";
+        $("jbskip").disabled = !n;
+        const q = $("jbq");
+        q.innerHTML = "";
+        JB.q.forEach((it) => {
+          const row = document.createElement("div"),
+            t = document.createElement("span");
+          row.className = "jq";
+          t.textContent = it.title + " · " + it.by;
+          row.appendChild(t);
+          if (it.seat === me || me === 0) {
+            const b = document.createElement("button");
+            b.className = "mini";
+            b.textContent = "×";
+            b.title = "Tirar da fila";
+            b.onclick = () => sock.emit("jbdel", it.id);
+            row.appendChild(b);
+          }
+          q.appendChild(row);
+        });
+      }
+      sock.on("jb", (j) => {
+        JB = j;
+        off = j.ts - Date.now();
+        jbSync();
+        jbDraw();
+      });
 
-const AUD=/\.(mp3|ogg|oga|opus|m4a|aac|wav|flac|weba)$/i,VID=/^[\w-]{11}$/;
-function parseLink(u){let x;try{x=new URL(u)}catch(e){return null}
- if(!/^https?:$/.test(x.protocol))return null;
- const h=x.hostname.replace(/^(www|m|music)\./,'');
- if(h==='youtu.be'){const v=x.pathname.slice(1,12);return VID.test(v)?{kind:'yt',v}:null}
- if(h==='youtube.com'||h==='youtube-nocookie.com'){
-  let v=x.searchParams.get('v');const l=x.searchParams.get('list');
-  if(!v){const m=x.pathname.match(/^\/(?:embed|shorts|live)\/([\w-]{11})/);v=m&&m[1]}
-  if(v&&VID.test(v))return{kind:'yt',v};
-  if(x.pathname==='/playlist'&&l)return{kind:'yt',list:l};
-  return null}
- if(AUD.test(x.pathname)){x.hash='';return{kind:'audio',url:x.href}}
- return null}
-// playlist: um player escondido carrega a lista só para descobrir os vídeos dela
-function expandList(list){return new Promise((ok,no)=>{loadAPI().then(()=>{
- const box=document.createElement('div'),d=document.createElement('div');box.style.cssText='position:fixed;left:-9999px;top:0;width:200px;height:200px';box.appendChild(d);document.body.appendChild(box);
- let done=false,p=null;const fin=(r,e)=>{if(done)return;done=true;try{p&&p.destroy()}catch(x){}box.remove();e?no(e):ok(r)};
- setTimeout(()=>fin(null,new Error('tempo')),12000);
- p=new YT.Player(d,{width:200,height:200,playerVars:{origin:location.origin},events:{
-  onReady:()=>{p.cuePlaylist({listType:'playlist',list});let n=0;
-   const t=setInterval(()=>{let ids=[];try{ids=p.getPlaylist()||[]}catch(e){}
-    if(ids.length){clearInterval(t);fin(ids)}else if(++n>25){clearInterval(t);fin(null,new Error('vazia'))}},400)},
-  onError:()=>fin(null,new Error('erro'))}})})})}
-$('jbgo').onclick=async()=>{
- const links=$('jbin').value.split(/\s+/).filter(Boolean);if(!links.length)return;
- $('jbgo').disabled=true;jmsg('Adicionando…');const items=[];let bad=0;
- for(const u of links){const r=parseLink(u);
-  if(!r){bad++;continue}
-  if(r.kind==='audio')items.push({kind:'audio',ref:r.url});
-  else if(r.list){try{(await expandList(r.list)).forEach(v=>items.push({kind:'yt',ref:v}))}catch(e){bad++}}
-  else items.push({kind:'yt',ref:r.v})}
- if(items.length)sock.emit('jbadd',{items});
- $('jbin').value=bad?links.filter(u=>{const r=parseLink(u);return !r}).join('\n'):'';
- jmsg(bad?bad+' link(s) não deu(ram) certo. Só YouTube (vídeo ou playlist pública) e .mp3 funcionam; Spotify não.':items.length?items.length+' música(s) na fila.':'');
- $('jbgo').disabled=false};
-</script></body></html>
+      const AUD = /\.(mp3|ogg|oga|opus|m4a|aac|wav|flac|weba)$/i,
+        VID = /^[\w-]{11}$/;
+      function parseLink(u) {
+        let x;
+        try {
+          x = new URL(u);
+        } catch (e) {
+          return null;
+        }
+        if (!/^https?:$/.test(x.protocol)) return null;
+        const h = x.hostname.replace(/^(www|m|music)\./, "");
+        if (h === "youtu.be") {
+          const v = x.pathname.slice(1, 12);
+          return VID.test(v) ? { kind: "yt", v } : null;
+        }
+        if (h === "youtube.com" || h === "youtube-nocookie.com") {
+          let v = x.searchParams.get("v");
+          const l = x.searchParams.get("list");
+          if (!v) {
+            const m = x.pathname.match(/^\/(?:embed|shorts|live)\/([\w-]{11})/);
+            v = m && m[1];
+          }
+          if (v && VID.test(v)) return { kind: "yt", v };
+          if (x.pathname === "/playlist" && l) return { kind: "yt", list: l };
+          return null;
+        }
+        if (AUD.test(x.pathname)) {
+          x.hash = "";
+          return { kind: "audio", url: x.href };
+        }
+        return null;
+      }
+      // playlist: um player escondido carrega a lista só para descobrir os vídeos dela
+      function expandList(list) {
+        return new Promise((ok, no) => {
+          loadAPI().then(() => {
+            const box = document.createElement("div"),
+              d = document.createElement("div");
+            box.style.cssText =
+              "position:fixed;left:-9999px;top:0;width:200px;height:200px";
+            box.appendChild(d);
+            document.body.appendChild(box);
+            let done = false,
+              p = null;
+            const fin = (r, e) => {
+              if (done) return;
+              done = true;
+              try {
+                p && p.destroy();
+              } catch (x) {}
+              box.remove();
+              e ? no(e) : ok(r);
+            };
+            setTimeout(() => fin(null, new Error("tempo")), 12000);
+            p = new YT.Player(d, {
+              width: 200,
+              height: 200,
+              playerVars: { origin: location.origin },
+              events: {
+                onReady: () => {
+                  p.cuePlaylist({ listType: "playlist", list });
+                  let n = 0;
+                  const t = setInterval(() => {
+                    let ids = [];
+                    try {
+                      ids = p.getPlaylist() || [];
+                    } catch (e) {}
+                    if (ids.length) {
+                      clearInterval(t);
+                      fin(ids);
+                    } else if (++n > 25) {
+                      clearInterval(t);
+                      fin(null, new Error("vazia"));
+                    }
+                  }, 400);
+                },
+                onError: () => fin(null, new Error("erro")),
+              },
+            });
+          });
+        });
+      }
+      $("jbgo").onclick = async () => {
+        const links = $("jbin").value.split(/\s+/).filter(Boolean);
+        if (!links.length) return;
+        $("jbgo").disabled = true;
+        jmsg("Adicionando…");
+        const items = [];
+        let bad = 0;
+        for (const u of links) {
+          const r = parseLink(u);
+          if (!r) {
+            bad++;
+            continue;
+          }
+          if (r.kind === "audio") items.push({ kind: "audio", ref: r.url });
+          else if (r.list) {
+            try {
+              (await expandList(r.list)).forEach((v) =>
+                items.push({ kind: "yt", ref: v }),
+              );
+            } catch (e) {
+              bad++;
+            }
+          } else items.push({ kind: "yt", ref: r.v });
+        }
+        if (items.length) sock.emit("jbadd", { items });
+        $("jbin").value = bad
+          ? links
+              .filter((u) => {
+                const r = parseLink(u);
+                return !r;
+              })
+              .join("\n")
+          : "";
+        jmsg(
+          bad
+            ? bad +
+                " link(s) não deu(ram) certo. Só YouTube (vídeo ou playlist pública) e .mp3 funcionam; Spotify não."
+            : items.length
+              ? items.length + " música(s) na fila."
+              : "",
+        );
+        $("jbgo").disabled = false;
+      };
+    </script>
+  </body>
+</html>
