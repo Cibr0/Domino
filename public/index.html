@@ -565,6 +565,7 @@ body.d3 .pc{transform-style:preserve-3d;transform:rotateX(14deg)}
 body.d3 .pc svg{filter:drop-shadow(0 1px 0 #0005) drop-shadow(0 2px 0 #0005) drop-shadow(0 3px 0 #0006) drop-shadow(0 8px 6px #0008)}
 body.d3 .pc.sel{transform:translateY(-14px) rotateX(-8deg) scale(1.08)}
 @media (prefers-reduced-motion:no-preference){body.d3 .pc{transition:transform .18s}body.d3 .pc.ok:hover{transform:translateY(-12px) rotateX(-10deg) scale(1.08)}}
+body.spec #iniciar,body.spec #passar,body.spec #ordenar,body.spec #hand,body.spec #tpanel,body.spec #optw,body.spec .mini,body.spec #forca{display:none!important}
 </style>
   </head>
   <body>
@@ -1303,7 +1304,7 @@ body.d3 .pc.sel{transform:translateY(-14px) rotateX(-8deg) scale(1.08)}
           "pl" + (S.turn === s && !S.result && !S.pick ? " vez" : "");
         e.textContent =
           nm +
-          (k === 2 ? " (parceiro)" : k === 0 ? " (você)" : "") +
+          (k === 2 ? " (parceiro)" : k === 0 && !S.spec ? " (você)" : "") +
           (S.started ? " · " + S.counts[s] + " peças" : "");
         // só o dono da mesa, antes de começar, e só em lugar vazio (ou para tirar um bot)
         if (!S.started && S.you === 0) {
@@ -1331,6 +1332,7 @@ body.d3 .pc.sel{transform:translateY(-14px) rotateX(-8deg) scale(1.08)}
               : "vaga";
         $("entrada").style.display = "none";
         $("mesa").style.display = "grid";
+        document.body.classList.toggle("spec", !!S.spec);
         $("bet").value = S.bet;
         [me, (me + 1) % 4, (me + 2) % 4, (me + 3) % 4].forEach((s, k) =>
           pill(k, s),
@@ -1338,7 +1340,8 @@ body.d3 .pc.sel{transform:translateY(-14px) rotateX(-8deg) scale(1.08)}
         $("placar").textContent =
           `${tn[me % 2]} ${S.score[me % 2]} x ${S.score[1 - (me % 2)]} ${tn[1 - (me % 2)]} (até ${S.win})` +
           (S.mult > 1 ? ` · rodada valendo ×${S.mult}` : "") +
-          (S.bet ? ` · aposta ${S.bet} 💰` : "");
+          (S.bet ? ` · aposta ${S.bet} 💰` : "") +
+          (S.specs && S.specs.length ? ` · 👀 ${S.specs.length}` : "");
         drawTeam();
         const full = S.seats.every(Boolean);
         $("optw").style.display = S.started ? "none" : "";
@@ -1378,6 +1381,7 @@ body.d3 .pc.sel{transform:translateY(-14px) rotateX(-8deg) scale(1.08)}
                   : "Vez de " + nm(S.turn) + ".");
         drawBoard();
         drawPick();
+        if (S.spec) $("msg").textContent = "👀 Você está assistindo" + (S.started && !S.result ? " · vez de " + nm(S.turn) : "") + " · plateia: " + S.specs.join(", ");
         const lastP =
           S.started &&
           !S.result &&
@@ -1693,6 +1697,25 @@ body.d3 .pc.sel{transform:translateY(-14px) rotateX(-8deg) scale(1.08)}
           $("ov").style.display = "none";
           sock.emit("next");
         };
+        if (S.swap) {
+          const d = document.createElement("div");
+          if (S.swap.mine) {
+            d.innerHTML = "<b>Sua vez de entrar! Com quem você quer jogar?</b> ";
+            S.seats.forEach((x, i) => {
+              if (!x) return;
+              const b = document.createElement("button");
+              b.textContent = x.name;
+              b.onclick = () => sock.emit("specpick", i);
+              d.append(b, " ");
+            });
+            const k = document.createElement("button");
+            k.textContent = "Só assistir";
+            k.onclick = () => sock.emit("specskip");
+            d.append(k);
+          } else d.textContent = "👀 " + S.swap.name + " vai entrar na mesa e escolher o parceiro…";
+          $("ovc").insertBefore(d, $("nx"));
+        }
+        if (S.spec) $("nx").style.display = "none";
       }
 
       /* ---------- jukebox ---------- */

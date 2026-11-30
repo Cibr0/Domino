@@ -24,6 +24,7 @@ const sendProf = x => x && x.sid && io.to(x.sid).emit('profile', prof(x.token));
 const WINS = [2, 3, 4, 5, 6, 8, 10]; // pontuações que o dono da mesa pode escolher
 const BOT_MS = 1000;                  // tempo que o bot "pensa" antes de jogar
 const rooms = {};
+const reg = new Map(); // sid -> função que atualiza o assento daquele socket (troca de lugar)
 const team = s => s % 2;
 const fits = (p, v) => p[0] === v || p[1] === v;
 const sum = h => h.reduce((a, p) => a + p[0] + p[1], 0);
@@ -39,6 +40,7 @@ function newRoom() {
     c6: false,                  // opção: cruzada vale 6 e fecha o jogo
     win: 6, bet: 0, priv: false, pw: '', // aposta por jogador; sala privada com senha
     round: 0,
+    specs: [], specAt: 0, swapped: false, // plateia: { name, token, sid }
     timer: null, pickTeam: null,
     jb: { now: null, q: [], t0: 0, n: 0 }, // jukebox: música tocando, fila, quando começou, contador de ids
     tchain: Promise.resolve(), jbt: null
@@ -238,7 +240,7 @@ const YT_ID = /^[\w-]{11}$/;
 const AUDIO = /^https?:\/\/[^\s]+\.(mp3|ogg|oga|opus|m4a|aac|wav|flac|weba)(\?[^\s]*)?$/i;
 function jbNext(r) { const j = r.jb; j.now = j.q.shift() || null; j.t0 = Date.now(); }
 const jbView = r => ({ now: r.jb.now, q: r.jb.q, t0: r.jb.t0, ts: Date.now() });
-function pushJb(r) { r.seats.forEach(x => x && x.sid && io.to(x.sid).emit('jb', jbView(r))); }
+function pushJb(r) { [...r.seats, ...r.specs].forEach(x => x && x.sid && io.to(x.sid).emit('jb', jbView(r))); }
 function jbSoon(r) { if (r.jbt) return; r.jbt = setTimeout(() => { r.jbt = null; pushJb(r); }, 250); }
 function fileName(u) {
   try { const n = decodeURIComponent(new URL(u).pathname.split('/').pop() || ''); return (n || 'Áudio').slice(0, 90); } catch (e) { return 'Áudio'; }
@@ -282,17 +284,38 @@ function view(r, you) {
     log: g ? g.log : null, canPass: !!g && mine && g.board.length > 0 && !legal(r, you).length,
     result: g ? g.result : null,
     pick: waiting(r) ? { team: g.pick.team, canPick: team(you) === g.pick.team } : null,
+    specs: r.specs.map(x => x.name), swap: swapOn(r) ? { name: r.specs[0].name, mine: false } : null,
     mustSix: g ? g.mustSix : false, bet: r.bet, priv: r.priv, pw: you === 0 ? r.pw : undefined
   };
 }
-function push(r) { r.seats.forEach((x, i) => x && x.sid && io.to(x.sid).emit('state', view(r, i))); }
+// fim de partida com plateia: o 1º da fila escolhe com quem quer jogar (uma troca por partida)
+function swapOn(r) { return r.over && r.g && r.g.result && !r.swapped && r.specs.length > 0; }
+function specView(r, x) {
+  const v = view(r, 0); // espectador vê a mesa do assento 0, sem mão, sem jogadas e sem controles
+  return Object.assign(v, { you: 0, spec: true, hand: [], legal: [], cand: {}, canPass: false, tprop: null, pw: undefined,
+    pick: v.pick && { team: v.pick.team, canPick: false },
+    swap: swapOn(r) ? { name: r.specs[0].name, mine: r.specs[0].token === x.token } : null });
+}
+function push(r) {
+  if (!r.over) r.specAt = 0; else if (swapOn(r) && !r.specAt) r.specAt = Date.now();
+  r.seats.forEach((x, i) => x && x.sid && io.to(x.sid).emit('state', view(r, i)));
+  r.specs.forEach(x => x.sid && io.to(x.sid).emit('state', specView(r, x)));
+}
 
 io.on('connection', sock => {
   let room = null, seat = -1, tk = null;
+  reg.set(sock.id, n => { seat = n; });
+  const watch = (r, name, token) => {   // sala cheia: entra como espectador
+    token = String(token || '').slice(0, 80); if (!token) return;
+    let x = r.specs.find(y => y.token === token);
+    if (x) x.sid = sock.id; else r.specs.push(x = { name: (name || 'Jogador').slice(0, 16), token, sid: sock.id });
+    tk = token; prof(token); saveP(); sock.emit('shop', SHOP); sock.emit('profile', prof(token));
+    room = r; seat = -1; push(r); sock.emit('jb', jbView(r));
+  };
   const sit = (r, name, token) => {
     let i = r.seats.findIndex(x => x && x.token === token);
     if (i < 0) i = r.seats.findIndex(x => !x);
-    if (i < 0) return sock.emit('erro', 'Sala cheia.');
+    if (i < 0) return watch(r, name, token);
     token = String(token || '').slice(0, 80); if (!token) return;
     r.seats[i] = { name: (name || 'Jogador').slice(0, 16), token, sid: sock.id }; tk = token; prof(token); saveP(); sock.emit('shop', SHOP); sendProf(r.seats[i]);
     room = r; seat = i; push(r); sock.emit('jb', jbView(r));
@@ -362,6 +385,7 @@ io.on('connection', sock => {
   sock.on('pass', () => { if (room) { pass(room, seat); push(room); tick(room); } });
   // nome da dupla: um propõe, o parceiro precisa aceitar; depois de aceito não muda mais
   sock.on('tpropose', n => {
+    if (seat < 0) return;
     const t = String(n || '').trim().slice(0, 14);
     if (!room || seat < 0 || !t) return;
     const tm = team(seat), partner = room.seats[(seat + 2) % 4];
@@ -371,6 +395,7 @@ io.on('connection', sock => {
     push(room);
   });
   sock.on('tvote', ok => {
+    if (seat < 0) return;
     if (!room || seat < 0) return;
     const tm = team(seat), p = room.tprop[tm];
     if (!p || room.tlock[tm]) return;
@@ -412,17 +437,34 @@ io.on('connection', sock => {
     if (k >= 0 && (room.jb.q[k].seat === seat || seat === 0)) { room.jb.q.splice(k, 1); pushJb(room); }
   });
   sock.on('next', () => {
-    if (!room || !room.g || !room.g.result) return;
+    if (!room || seat < 0 || !room.g || !room.g.result) return;
+    if (room.over && swapOn(room) && Date.now() - room.specAt < 20000) return sock.emit('erro', 'Aguardando o espectador escolher com quem jogar…');
+    room.swapped = false;
     if (room.over) { room.score = [0, 0]; room.over = false; room.starter = null; room.mult = 1; }
     deal(room); push(room); tick(room);
   });
-  sock.on('leave', () => {   // voltar ao menu: antes de começar libera a vaga; durante o jogo fica offline
+  sock.on('specpick', s => {   // espectador escolhe o parceiro; o parceiro dele sai da mesa e vai pra plateia
+    s = +s; const r = room;
+    if (!r || seat >= 0 || !swapOn(r) || r.specs[0].token !== tk || !(s >= 0 && s < 4) || !r.seats[s]) return;
+    const out = (s + 2) % 4, old = r.seats[out], me = r.specs.shift();
+    r.seats[out] = { name: me.name, token: me.token, sid: me.sid };
+    const a = reg.get(me.sid); if (a) a(out);
+    if (old && !old.bot) { r.specs.push({ name: old.name, token: old.token, sid: old.sid }); const b = reg.get(old.sid); if (b) b(-1); }
+    r.tlock[out % 2] = false; r.tprop[out % 2] = null; r.swapped = true;
+    push(r); pushJb(r);
+  });
+  sock.on('specskip', () => { if (room && seat < 0 && swapOn(room) && room.specs[0].token === tk) { room.swapped = true; push(room); } });
+  sock.on('leave', () => {
+    if (room && seat < 0) { const si = room.specs.findIndex(x => x.sid === sock.id); if (si >= 0) room.specs.splice(si, 1); const r0 = room; room = null; push(r0); return; }   // voltar ao menu: antes de começar libera a vaga; durante o jogo fica offline
     if (room && room.seats[seat]) {
       if (!room.g) { room.seats[seat] = null; if (!room.tlock[team(seat)]) room.tprop[team(seat)] = null; } else room.seats[seat].sid = null;
       const r = room; room = null; seat = -1; push(r); tick(r);
     }
   });
-  sock.on('disconnect', () => { if (room && room.seats[seat]) { room.seats[seat].sid = null; push(room); tick(room); } });
+  sock.on('disconnect', () => {
+    reg.delete(sock.id);
+    if (room && seat < 0) { const si = room.specs.findIndex(x => x.sid === sock.id); if (si >= 0) { room.specs.splice(si, 1); push(room); } return; }
+    if (room && room.seats[seat]) { room.seats[seat].sid = null; push(room); tick(room); } });
 });
 
 srv.listen(process.env.PORT || 3000, () => console.log('Domino Br em http://localhost:' + (process.env.PORT || 3000)));
