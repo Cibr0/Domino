@@ -21,7 +21,9 @@ function newRoom() {
     c6: false,                  // opção: cruzada vale 6 e fecha o jogo
     win: 6,                     // pontos para vencer a partida
     round: 0,
-    timer: null
+    timer: null,
+    jb: { now: null, q: [], t0: 0, n: 0 }, // jukebox: música tocando, fila, quando começou, contador de ids
+    tchain: Promise.resolve(), jbt: null
   });
 }
 
@@ -46,7 +48,8 @@ function legal(r, s) {
   if (!g.board.length)
     return h.map((p, i) => (!g.mustSix || (p[0] === 6 && p[1] === 6)) ? i : -1).filter(i => i >= 0);
   const L = g.board[0][0], R = g.board[g.board.length - 1][1];
-  return h.map((p, i) => (fits(p, L) || fits(p, R)) ? i : -1).filter(i => i >= 0);
+  // a peça só é jogável se serve numa ponta E tem pelo menos um lugar livre (nunca sobrepõe outra)
+  return h.map((p, i) => ((fits(p, L) || fits(p, R)) && cands(r, s, i).length) ? i : -1).filter(i => i >= 0);
 }
 
 // ---------- geometria da mesa ----------
@@ -89,8 +92,7 @@ function cands(r, s, i) {
       c.bad = g.pos.some(q => hit(box(c), box(q)));
       list.push(c);
     }
-    const ok = list.filter(c => !c.bad);
-    out.push(...(ok.length ? ok : [list[0]])); // sem espaço em lugar nenhum: libera a reta para não travar o jogo
+    out.push(...list.filter(c => !c.bad)); // posição ocupada nunca é oferecida
   }
   return out;
 }
@@ -101,7 +103,21 @@ function finish(r, seat, base, kind) {
   else { r.starter = g.start; r.mult = g.mult * 2; }          // empate: próxima rodada vale em dobro
   if (kind === 'cruzada' && r.c6) r.over = true;              // cruzada de 6 fecha o jogo na hora
   if (r.score[0] >= r.win || r.score[1] >= r.win) r.over = true;
-  g.result = { seat, team: seat === null ? null : team(seat), pts, kind, hands: g.hands, mult: g.mult, nextMult: r.mult };
+  g.result = {
+    seat, team: seat === null ? null : team(seat), pts, base, kind, hands: g.hands, sums: g.hands.map(sum),
+    mult: g.mult, nextMult: r.mult,
+    starter: r.starter,      // quem começa a próxima rodada (a dupla vencedora pode trocar)
+    picked: false,
+    winnerTeam: !r.over ? null : (kind === 'cruzada' && r.c6) ? team(seat) : (r.score[0] >= r.score[1] ? 0 : 1)
+  };
+}
+
+// jogadores humanos conectados de uma dupla (assentos t e t+2)
+const online = (r, t) => [t, t + 2].filter(i => r.seats[i] && r.seats[i].sid);
+// a dupla que ganhou a rodada ainda precisa escolher quem começa a próxima?
+function pickWait(r) {
+  const x = r.g && r.g.result;
+  return !!x && x.team !== null && !r.over && !x.picked && online(r, x.team).length > 0;
 }
 
 function checkBlock(r) {
@@ -185,6 +201,33 @@ function tick(r) {
   }, BOT_MS);
 }
 
+// ---------- jukebox (fila de músicas compartilhada pela mesa) ----------
+// Só YouTube (vídeo) e links diretos de áudio. Cada cliente toca por conta própria e o servidor guarda
+// "o que está tocando" + "quando começou", então quem entra depois cai no ponto certo.
+const YT_ID = /^[\w-]{11}$/;
+const AUDIO = /^https?:\/\/[^\s]+\.(mp3|ogg|oga|opus|m4a|aac|wav|flac|weba)(\?[^\s]*)?$/i;
+function jbNext(r) { const j = r.jb; j.now = j.q.shift() || null; j.t0 = Date.now(); }
+const jbView = r => ({ now: r.jb.now, q: r.jb.q, t0: r.jb.t0, ts: Date.now() });
+function pushJb(r) { r.seats.forEach(x => x && x.sid && io.to(x.sid).emit('jb', jbView(r))); }
+function jbSoon(r) { if (r.jbt) return; r.jbt = setTimeout(() => { r.jbt = null; pushJb(r); }, 250); }
+function fileName(u) {
+  try { const n = decodeURIComponent(new URL(u).pathname.split('/').pop() || ''); return (n || 'Áudio').slice(0, 90); } catch (e) { return 'Áudio'; }
+}
+// título do vídeo via oEmbed do YouTube (se falhar, fica "Música do YouTube")
+function titleFor(r, it) {
+  if (it.kind !== 'yt') return;
+  if (typeof fetch !== 'function') { it.title = 'Música do YouTube'; return; }
+  r.tchain = r.tchain.then(async () => {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 4000);
+    try {
+      const res = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + it.ref), { signal: ac.signal });
+      const d = res.ok ? await res.json() : null;
+      it.title = d && d.title ? String(d.title).slice(0, 90) : 'Música do YouTube';
+    } catch (e) { it.title = 'Música do YouTube'; }
+    clearTimeout(t); jbSoon(r);
+  });
+}
+
 // ---------- nome da dupla ----------
 function lockName(r, t) {
   r.teamNames[t] = r.tprop[t].name; r.tlock[t] = true; r.tprop[t] = null;
@@ -207,7 +250,8 @@ function view(r, you) {
     legal: mine ? legal(r, you) : [],
     cand: mine ? Object.fromEntries(legal(r, you).map(i => [i, cands(r, you, i).map(strip)])) : {},
     log: g ? g.log : null, canPass: !!g && mine && g.board.length > 0 && !legal(r, you).length,
-    result: g ? g.result : null, mustSix: g ? g.mustSix : false
+    result: g && g.result ? { ...g.result, pickWait: pickWait(r), canPick: pickWait(r) && team(you) === g.result.team } : null,
+    mustSix: g ? g.mustSix : false
   };
 }
 function push(r) { r.seats.forEach((x, i) => x && x.sid && io.to(x.sid).emit('state', view(r, i))); }
@@ -219,7 +263,7 @@ io.on('connection', sock => {
     if (i < 0) i = r.seats.findIndex(x => !x);
     if (i < 0) return sock.emit('erro', 'Sala cheia.');
     r.seats[i] = { name: (name || 'Jogador').slice(0, 16), token, sid: sock.id };
-    room = r; seat = i; push(r);
+    room = r; seat = i; push(r); sock.emit('jb', jbView(r));
   };
   sock.on('create', ({ name, token }) => { const r = newRoom(); sock.emit('created', r.c); sit(r, name, token); });
   sock.on('join', ({ code, name, token }) => {
@@ -268,8 +312,40 @@ io.on('connection', sock => {
     else { if (!p.ok.includes(seat)) p.ok.push(seat); if (p.ok.length >= 2) lockName(room, tm); }
     push(room);
   });
+  // a dupla que ganhou a rodada escolhe quem da dupla começa a próxima
+  sock.on('pick', s => {
+    s = +s;
+    if (!room || seat < 0 || !pickWait(room)) return;
+    const x = room.g.result;
+    if (team(seat) !== x.team || !(s >= 0 && s < 4) || team(s) !== x.team || !room.seats[s]) return;
+    room.starter = s; x.starter = s; x.picked = true; push(room);
+  });
+  // jukebox: qualquer um da mesa adiciona e pula; só quem adicionou (ou o dono) remove da fila
+  sock.on('jbadd', v => {
+    if (!room || seat < 0 || !v || !Array.isArray(v.items)) return;
+    const j = room.jb, by = room.seats[seat].name;
+    for (const x of v.items.slice(0, 100)) {
+      if (j.q.length >= 200) break;
+      if (!x || typeof x.ref !== 'string') continue;
+      let it = null;
+      if (x.kind === 'yt' && YT_ID.test(x.ref)) it = { kind: 'yt', ref: x.ref, title: 'Carregando…' };
+      else if (x.kind === 'audio' && x.ref.length <= 300 && AUDIO.test(x.ref)) it = { kind: 'audio', ref: x.ref, title: fileName(x.ref) };
+      if (!it) continue;
+      it.id = ++j.n; it.by = by; it.seat = seat;
+      j.q.push(it); titleFor(room, it);
+      if (!j.now) jbNext(room);
+    }
+    pushJb(room);
+  });
+  sock.on('jbskip', () => { if (room && seat >= 0) { jbNext(room); pushJb(room); } });
+  sock.on('jbend', id => { if (room && seat >= 0 && room.jb.now && room.jb.now.id === id) { jbNext(room); pushJb(room); } }); // o 1º cliente que avisa avança; os outros são ignorados
+  sock.on('jbdel', id => {
+    if (!room || seat < 0) return;
+    const k = room.jb.q.findIndex(it => it.id === id);
+    if (k >= 0 && (room.jb.q[k].seat === seat || seat === 0)) { room.jb.q.splice(k, 1); pushJb(room); }
+  });
   sock.on('next', () => {
-    if (!room || !room.g || !room.g.result) return;
+    if (!room || !room.g || !room.g.result || pickWait(room)) return; // espera a dupla vencedora escolher quem começa
     if (room.over) { room.score = [0, 0]; room.over = false; room.starter = null; room.mult = 1; }
     deal(room); push(room); tick(room);
   });
