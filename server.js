@@ -11,7 +11,7 @@ const sum = h => h.reduce((a, p) => a + p[0] + p[1], 0);
 
 function newRoom() {
   let c; do { c = Math.random().toString(36).slice(2, 7).toUpperCase(); } while (rooms[c]);
-  return (rooms[c] = { c, seats: [null, null, null, null], score: [0, 0], g: null, starter: null, over: false });
+  return (rooms[c] = { c, seats: [null, null, null, null], score: [0, 0], g: null, starter: null, over: false, teamNames: ['Dupla A', 'Dupla B'] });
 }
 
 function deal(r) {
@@ -39,18 +39,20 @@ function finish(r, seat, pts, kind) {
   if (r.score[0] >= WIN || r.score[1] >= WIN) r.over = true;
 }
 
-function advance(r, s) {
-  const g = r.g, skipped = [];
-  for (let k = 1; k <= 4; k++) {
-    const t = (s + k) % 4;
-    if (legal(r, t).length) { g.turn = t; g.log = skipped.length ? { passou: skipped } : null; return; }
-    skipped.push(t);
-  }
+function checkBlock(r) {
+  const g = r.g;
+  if ([0, 1, 2, 3].some(t => legal(r, t).length)) return;
   // tranca: vence quem tem menos pontos na mão; empate entre duplas diferentes = ninguém pontua
   const sums = g.hands.map(sum), min = Math.min(...sums);
   const w = sums.map((v, i) => v === min ? i : -1).filter(i => i >= 0);
   if (w.every(i => team(i) === team(w[0]))) finish(r, w[0], 1, 'tranca');
   else finish(r, null, 0, 'tranca empatada');
+}
+function advance(r, s) { r.g.turn = (s + 1) % 4; r.g.log = null; checkBlock(r); }
+function pass(r, s) {
+  const g = r.g;
+  if (!g || g.result || g.turn !== s || !g.board.length || legal(r, s).length) return; // só passa quem não tem peça
+  advance(r, s); g.log = { passou: [s] };
 }
 
 function play(r, s, i, end) {
@@ -77,10 +79,10 @@ function play(r, s, i, end) {
 function view(r, you) {
   const g = r.g;
   return {
-    code: r.c, you, seats: r.seats.map(x => x && { name: x.name, on: !!x.sid }), score: r.score, over: r.over,
+    code: r.c, teamNames: r.teamNames, you, seats: r.seats.map(x => x && { name: x.name, on: !!x.sid }), score: r.score, over: r.over,
     started: !!g, board: g ? g.board : [], turn: g ? g.turn : null, hand: g ? g.hands[you] : [],
     counts: g ? g.hands.map(h => h.length) : [], legal: g && !g.result && g.turn === you ? legal(r, you) : [],
-    log: g ? g.log : null, result: g ? g.result : null, mustSix: g ? g.mustSix : false
+    log: g ? g.log : null, canPass: !!g && !g.result && g.turn === you && g.board.length > 0 && !legal(r, you).length, result: g ? g.result : null, mustSix: g ? g.mustSix : false
   };
 }
 const push = r => r.seats.forEach((x, i) => x && x.sid && io.to(x.sid).emit('state', view(r, i)));
@@ -101,6 +103,11 @@ io.on('connection', sock => {
   });
   sock.on('start', () => { if (room && seat === 0 && room.seats.every(Boolean) && !room.g) { deal(room); push(room); } });
   sock.on('play', ({ i, end }) => { if (room) { play(room, seat, i, end); push(room); } });
+  sock.on('pass', () => { if (room) { pass(room, seat); push(room); } });
+  sock.on('tname', n => {
+    const t = String(n || '').trim().slice(0, 14);
+    if (room && seat >= 0 && t) { room.teamNames[team(seat)] = t; push(room); }
+  });
   sock.on('next', () => {
     if (!room || !room.g || !room.g.result) return;
     if (room.over) { room.score = [0, 0]; room.over = false; room.starter = null; }
