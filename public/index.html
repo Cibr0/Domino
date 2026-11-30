@@ -40,6 +40,12 @@ input[type=checkbox]{width:1.1rem;height:1.1rem;padding:0;vertical-align:middle}
 #jbmsg{min-height:1.2em;opacity:.8;font-size:.8rem}.jbh{opacity:.6;font-size:.75rem}
 .row{display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap}.bn{font-size:1.5rem;font-weight:800;color:#7a4b00}.hd{font-size:1.2rem;font-weight:700}
 .hs{text-align:left;font-size:.9rem;display:grid;gap:.15rem}.hl.w{font-weight:700}.sc{font-size:1.05rem}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:30}
+#flash{position:fixed;inset:0;pointer-events:none;z-index:29;opacity:0;background:radial-gradient(circle,#fff 0,#ffd27acc 35%,transparent 70%)}
+#forca{background:#f3ead3;border-color:#a33}#forca.on{background:#d9381e;color:#fff;border-color:#7a1a0a}
+#pickw button{margin:.2rem;padding:.4rem .9rem}
+@keyframes shake{0%,100%{transform:none}10%{transform:translate(-14px,8px) rotate(-.8deg)}25%{transform:translate(12px,-10px) rotate(.7deg)}40%{transform:translate(-9px,-6px)}55%{transform:translate(7px,6px)}70%{transform:translate(-4px,3px)}85%{transform:translate(2px,-2px)}}
+@media(prefers-reduced-motion:no-preference){.shake{animation:shake .6s ease-out}}
 @media(prefers-reduced-motion:no-preference){.pc{transition:transform .12s}.pc.ok:hover{transform:translateY(-6px)}}
 </style></head><body>
 <div class="c" id="entrada"><h1>Dominó em Duplas</h1>
@@ -50,8 +56,9 @@ input[type=checkbox]{width:1.1rem;height:1.1rem;padding:0;vertical-align:middle}
  <div class="top" style="justify-content:center"><span class="pl" id="p2"></span></div>
  <div class="meio"><span class="pl" id="p3"></span><div id="board"></div><span class="pl" id="p1"></span></div>
  <div><div class="msg" id="msg"></div>
+  <div class="msg" id="pickw" style="display:none"></div>
   <div class="msg" id="optw" style="display:none"><label>Jogo até <select id="win"></select> pontos</label> &nbsp; <label><input type="checkbox" id="c6"> Cruzada vale 6 e fecha o jogo</label></div>
-  <div style="text-align:center"><span class="pl" id="p0"></span> <button id="passar">Tocar</button> <button id="ordenar">Ordenar peças</button> <button id="iniciar">Iniciar jogo</button></div><div id="hand"></div></div>
+  <div style="text-align:center"><span class="pl" id="p0"></span> <button id="passar">Tocar</button> <button id="forca" style="display:none">💥 Bater com força</button> <button id="ordenar">Ordenar peças</button> <button id="iniciar">Iniciar jogo</button></div><div id="hand"></div></div>
 <button id="jbb" title="Jukebox">🎵</button>
  <div class="jbp off" id="jbp">
   <div id="jbplayer"></div><audio id="jba" preload="auto"></audio>
@@ -64,7 +71,7 @@ input[type=checkbox]{width:1.1rem;height:1.1rem;padding:0;vertical-align:middle}
   <div class="jbh">Playlist inteira: use o link /playlist?list=… do YouTube. Link de vídeo adiciona só aquele vídeo.</div>
  </div>
 </div>
-<div id="tip"></div>
+<div id="tip"></div><div id="flash"></div><canvas id="fx"></canvas>
 <div class="ov" id="ov"><div id="ovc"></div></div>
 <script src="/socket.io/socket.io.js"></script>
 <script>
@@ -119,7 +126,7 @@ const handSvg=(a,b)=>`<svg width="40" height="80" viewBox="0 0 40 80"><g transfo
 const place=q=>`translate(${q.cx*U} ${q.cy*U}) rotate(${q.rot}) translate(-40 -20)`;
 const fits=(p,v)=>p[0]===v||p[1]===v;
 const selIdx=()=>{if(!selKey||!S)return -1;const[a,b]=selKey.split('-').map(Number);return S.hand.findIndex(p=>p[0]===a&&p[1]===b)};
-function play(i,end,t){pending=null;selKey=null;$('ov').style.display='none';hideTip();sock.emit('play',{i,end,t})}
+function play(i,end,t){pending=null;selKey=null;$('ov').style.display='none';hideTip();const hard=hardOn&&S.hand.length===1;hardOn=false;sock.emit('play',{i,end,t,hard})}
 
 function showTip(e,i){
  const by=S.by[i],x=S.seats[by],t=$('tip');if(!x)return;
@@ -184,7 +191,7 @@ function drawTeam(){
 
 function pill(k,s){
  const e=$('p'+k),x=S.seats[s],nm=x?x.name+(x.on?'':' (offline)'):'vaga';
- e.className='pl'+(S.turn===s&&!S.result?' vez':'');
+ e.className='pl'+(S.turn===s&&!S.result&&!S.pick?' vez':'');
  e.textContent=nm+(k===2?' (parceiro)':k===0?' (você)':'')+(S.started?' · '+S.counts[s]+' peças':'');
  // só o dono da mesa, antes de começar, e só em lugar vazio (ou para tirar um bot)
  if(!S.started&&S.you===0){
@@ -204,8 +211,10 @@ function draw(){
  $('ordenar').style.display=$('passar').style.display=S.started?'':'none';$('passar').disabled=!S.canPass;
  if(selIdx()<0)selKey=null;
  $('msg').textContent=!S.started?(full?'Mesa completa. Aguardando o dono iniciar.':'Aguardando jogadores. Compartilhe o link'+(me===0?' ou coloque um bot nas vagas.':'.')+' Seu parceiro é quem senta de frente.'):
-  S.result?'':(S.log?nm(S.log.passou[0])+' tocou. ':'')+(S.turn===me?(S.canPass?'Você não tem peça que sirva ou caiba na mesa: clique em Tocar.':S.mustSix?'Sua vez: jogue a carroça de sena (6-6).':selKey?'Escolha onde colocar: clique numa posição tracejada na mesa.':'Sua vez: clique numa peça para escolher onde colocá-la (ou arraste).'):'Vez de '+nm(S.turn)+'.');
- drawBoard();
+  S.pick?(S.pick.canPick?'Vocês ganharam a rodada! Vejam suas peças e escolham quem começa.':'Aguardando a dupla '+tn[S.pick.team]+' escolher quem começa…'):S.result?'':(S.log?nm(S.log.passou[0])+' tocou. ':'')+(S.turn===me?(S.canPass?'Você não tem peça que sirva ou caiba na mesa: clique em Tocar.':S.mustSix?'Sua vez: jogue a carroça de sena (6-6).':selKey?'Escolha onde colocar: clique numa posição tracejada na mesa.':'Sua vez: clique numa peça para escolher onde colocá-la (ou arraste).'):'Vez de '+nm(S.turn)+'.');
+ drawBoard();drawPick();
+ const lastP=S.started&&!S.result&&!S.pick&&S.turn===me&&S.hand.length===1&&S.legal.length>0;
+ if(!lastP)hardOn=false;$('forca').style.display=lastP?'':'none';$('forca').classList.toggle('on',hardOn);$('forca').textContent=hardOn?'💥 Com força: LIGADO':'💥 Bater com força';
  const keys=S.hand.map(p=>p[0]+'-'+p[1]);order=order.filter(k=>keys.includes(k));keys.forEach(k=>order.includes(k)||order.push(k));
  $('hand').innerHTML='';
  order.forEach((k,pos)=>{const [a,b]=k.split('-').map(Number),i=S.hand.findIndex(p=>p[0]===a&&p[1]===b),ok=S.legal.includes(i);
@@ -218,13 +227,55 @@ function draw(){
    if(cs.length===1)return play(i,cs[0].e,cs[0].t);   // só um lugar possível: joga direto
    selKey=selKey===k?null:k;draw()};
   $('hand').appendChild(el)});
- if(S.result)showResult();
+ if(S.result)resultGate();
  else if(!pending)$('ov').style.display='none'}
 sock.on('state',s=>{
  S=s;if(!location.pathname.startsWith('/sala/'))history.replaceState(0,'','/sala/'+s.code);
  const key=s.round+':'+s.seq;
- if(lastKey!==null&&key!==lastKey&&s.seq>0){s.last==='pass'?knock():clack()}   // som de quem jogou ou tocou
+ const fresh=lastKey!==null&&key!==lastKey&&s.seq>0;
+ if(fresh){if(s.result&&s.result.hard)slamPending=true;else s.last==='pass'?knock():clack()}   // som de quem jogou ou tocou (bater com força tem som próprio)
  lastKey=key;draw()});
+
+/* ---------- escolher quem começa (com a rodada já aberta) ---------- */
+function drawPick(){const p=S.pick,b=$('pickw');
+ if(!p||!p.canPick){b.style.display='none';b.innerHTML='';return}
+ b.style.display='';b.innerHTML='<b>Quem da dupla começa?</b> ';
+ [p.team,p.team+2].filter(i=>S.seats[i]).forEach(i=>{const x=document.createElement('button');x.textContent=i===S.you?'Eu começo':S.seats[i].name+' começa';x.onclick=()=>sock.emit('pick',i);b.appendChild(x)})}
+
+/* ---------- bater com força ---------- */
+let hardOn=false,slamPending=false,slamKey='',slamUntil=0,slamTm=0,fxRaf=0;
+$('forca').onclick=()=>{hardOn=!hardOn;draw()};
+function slam(){const c=ac();if(!c||mudo)return;const t=c.currentTime;
+ ruido(c,t,.2,900,1.4,'lowpass');ruido(c,t,.07,3500,1.1,'highpass');tom(c,t,150,35,.5,1);tom(c,t+.02,90,30,.65,.9);ruido(c,t+.1,.35,300,.6,'lowpass')}
+function slamFx(at){
+ slam();
+ const cv=$('fx'),dpr=window.devicePixelRatio||1,W=innerWidth,H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;
+ const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
+ let x=W/2,y=H/2;
+ try{const svg=$('bsvg');
+  if(svg&&at){const p=svg.createSVGPoint();p.x=at.cx*U;p.y=at.cy*U;const q=p.matrixTransform(svg.getScreenCTM());x=q.x;y=q.y}
+  else{const r=$('board').getBoundingClientRect();x=r.left+r.width/2;y=r.top+r.height/2}}catch(e){}
+ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ const fl=$('flash');fl.style.transition='none';fl.style.opacity=calm?.3:.9;requestAnimationFrame(()=>{fl.style.transition='opacity .5s ease-out';fl.style.opacity=0});
+ if(!calm){const m=$('mesa');m.classList.remove('shake');void m.offsetWidth;m.classList.add('shake');setTimeout(()=>m.classList.remove('shake'),650)}
+ const cor=['#ffd24a','#ff7a2f','#fff3c4','#f3ead3'];
+ const sp=Array.from({length:calm?0:70},()=>{const a=Math.random()*6.283,v=3+Math.random()*9;return{x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-2,l:1,d:.012+Math.random()*.02,r:2+Math.random()*3,c:cor[(Math.random()*4)|0]}});
+ const t0=performance.now();cancelAnimationFrame(fxRaf);
+ const loop=now=>{const t=(now-t0)/1000;g.clearRect(0,0,W,H);
+  for(let i=0;i<3;i++){const tt=t-i*.12;if(tt<0||tt>.7)continue;g.beginPath();g.arc(x,y,tt*420,0,6.283);g.strokeStyle=`rgba(255,220,120,${1-tt/.7})`;g.lineWidth=8*(1-tt/.7)+1;g.stroke()}
+  sp.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.35;p.vx*=.98;p.l-=p.d;if(p.l<=0)return;g.globalAlpha=p.l;g.fillStyle=p.c;g.beginPath();g.arc(p.x,p.y,p.r,0,6.283);g.fill()});
+  g.globalAlpha=t<1?1:Math.max(0,(1.35-t)/.35);
+  if(g.globalAlpha>0){const k=1+Math.max(0,.4-t)*1.5;g.save();g.translate(x,y-70-Math.min(t,1)*30);g.scale(k,k);g.font='900 40px system-ui,sans-serif';g.textAlign='center';g.lineWidth=7;g.lineJoin='round';g.strokeStyle='#5a1200';g.fillStyle='#ffd24a';g.strokeText('💥 BATEU FORTE!',0,0);g.fillText('💥 BATEU FORTE!',0,0);g.restore()}
+  g.globalAlpha=1;
+  if(t<1.4)fxRaf=requestAnimationFrame(loop);else g.clearRect(0,0,W,H)};
+ fxRaf=requestAnimationFrame(loop)}
+// bateu com força: mostra o efeito na mesa e só depois abre a tela de resultado
+function resultGate(){const r=S.result;
+ if(r.hard){
+  if(slamPending){slamPending=false;slamUntil=Date.now()+1500;slamFx(r.at)}
+  const w=slamUntil-Date.now();
+  if(w>0){$('ov').style.display='none';clearTimeout(slamTm);slamTm=setTimeout(()=>{if(S&&S.result)showResult()},w);return}}
+ showResult()}
 
 /* ---------- fim de rodada / partida ---------- */
 const KIND={'batida simples':'uma batida simples','carroça':'uma carroça','lá-e-lô':'um lá-e-lô','cruzada':'uma cruzada'};
@@ -237,19 +288,14 @@ function showResult(){
  const banner=S.over?`<div class="bn">🏆 Dupla vencedora: ${T(r.winnerTeam)}!</div>`:'';
  if(r.team===null){head='🤝 Jogo trancado e empatado';sub=`Ninguém pontua. A próxima rodada vale <b>×${r.nextMult}</b>.`}
  else if(r.kind==='tranca'){head=`🔒 Jogo trancado! ${who(r.seat)} ficou com menos pontos na mão (${r.sums[r.seat]})`;sub=`${T(r.team)} ganha <b>${pts(r.pts)}</b>`+(r.mult>1?` (${r.base} × ${r.mult} da rodada dobrada)`:'')+'.'}
- else{head=`🎉 ${who(r.seat)} bateu com ${KIND[r.kind]}${S.over?' e fechou o jogo':''}!`;sub=`${T(r.team)} faz <b>${pts(r.pts)}</b>`+(r.mult>1?` (${r.base} × ${r.mult} da rodada dobrada)`:'')+'.'}
+ else{head=`🎉 ${who(r.seat)} bateu com ${KIND[r.kind]}${S.over?' e fechou o jogo':''}${r.hard?' — com força! 💥':'!'}`;sub=`${T(r.team)} faz <b>${pts(r.pts)}</b>`+(r.mult>1?` (${r.base} × ${r.mult} da rodada dobrada)`:'')+'.'}
  const m=me%2,sc=`<div class="sc">${esc(tn[m])} <b>${S.score[m]}</b> x <b>${S.score[1-m]}</b> ${esc(tn[1-m])}</div>`;
  let nxt='',dis='';
- if(!S.over){
-  if(r.pickWait){
-   dis=' disabled';
-   nxt=r.canPick?`<div><b>Vocês ganharam! Quem começa a próxima rodada?</b></div><div class="row">`+[r.team,r.team+2].filter(s=>S.seats[s]).map(s=>`<button class="pk" data-s="${s}">${s===me?'Eu começo':nm(s)+' começa'}</button>`).join('')+'</div>'
-    :`<div>Aguardando ${T(r.team)} escolher quem começa a próxima rodada…</div>`}
-  else nxt=`<div>Quem começa a próxima rodada: <b>${r.starter===me?'Você':nm(r.starter)}</b></div>`}
+ if(!S.over){nxt=r.team===null?`<div>Quem começa a próxima rodada: <b>${r.starter===me?'Você':nm(r.starter)}</b></div>`
+  :`<div>${T(r.team)} escolhe quem começa quando a próxima rodada abrir.</div>`}
  $('ovc').innerHTML=banner+`<div class="hd">${head}</div><div>${sub}</div>${sc}<div class="hs">${hands}</div>${nxt}<button id="nx"${dis}>${S.over?'Nova partida':'Próxima rodada'}</button>`;
  $('ov').style.display='grid';
- $('ovc').querySelectorAll('.pk').forEach(b=>b.onclick=()=>sock.emit('pick',+b.dataset.s));
- $('nx').onclick=()=>{$('ov').style.display='none';sock.emit('next')}}
+  $('nx').onclick=()=>{$('ov').style.display='none';sock.emit('next')}}
 
 /* ---------- jukebox ---------- */
 let JB=null,off=0,yt=null,ytReady=false,curId=null,apiP=null,startT=0;

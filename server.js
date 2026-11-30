@@ -21,7 +21,7 @@ function newRoom() {
     c6: false,                  // opção: cruzada vale 6 e fecha o jogo
     win: 6,                     // pontos para vencer a partida
     round: 0,
-    timer: null,
+    timer: null, pickTeam: null,
     jb: { now: null, q: [], t0: 0, n: 0 }, // jukebox: música tocando, fila, quando começou, contador de ids
     tchain: Promise.resolve(), jbt: null
   });
@@ -40,7 +40,10 @@ function deal(r) {
   r.round++;
   // board = peças em ordem de corrente; pos = geometria de cada uma (mesma ordem); by = quem jogou
   // ends = "face" aberta de cada ponta (onde a próxima peça encosta)
-  r.g = { hands, board: [], pos: [], by: [], ends: null, turn, start: turn, mustSix: first, log: null, result: null, mult: r.mult, seq: 0, last: null };
+  r.g = { hands, board: [], pos: [], by: [], ends: null, turn, start: turn, mustSix: first, log: null, result: null, mult: r.mult, seq: 0, last: null, pick: null };
+  // dupla que ganhou a rodada anterior escolhe quem começa, já vendo as próprias peças (turn = padrão, quem bateu)
+  if (!first && r.pickTeam !== null) r.g.pick = { team: r.pickTeam, done: false };
+  r.pickTeam = null;
 }
 
 function legal(r, s) {
@@ -97,27 +100,28 @@ function cands(r, s, i) {
   return out;
 }
 
-function finish(r, seat, base, kind) {
+function finish(r, seat, base, kind, at) {
   const g = r.g, pts = seat === null ? 0 : base * g.mult;
   if (seat !== null) { r.score[team(seat)] += pts; r.starter = seat; r.mult = 1; }
   else { r.starter = g.start; r.mult = g.mult * 2; }          // empate: próxima rodada vale em dobro
   if (kind === 'cruzada' && r.c6) r.over = true;              // cruzada de 6 fecha o jogo na hora
   if (r.score[0] >= r.win || r.score[1] >= r.win) r.over = true;
+  r.pickTeam = (seat !== null && !r.over) ? team(seat) : null; // quem ganhou escolhe quem começa a próxima
   g.result = {
     seat, team: seat === null ? null : team(seat), pts, base, kind, hands: g.hands, sums: g.hands.map(sum),
     mult: g.mult, nextMult: r.mult,
-    starter: r.starter,      // quem começa a próxima rodada (a dupla vencedora pode trocar)
-    picked: false,
+    starter: r.starter,      // só vale no empate (nas demais, a dupla vencedora escolhe ao abrir a rodada)
+    hard: !!at, at: at || null, // bateu com força? (efeito na tela) e onde foi a última peça
     winnerTeam: !r.over ? null : (kind === 'cruzada' && r.c6) ? team(seat) : (r.score[0] >= r.score[1] ? 0 : 1)
   };
 }
 
 // jogadores humanos conectados de uma dupla (assentos t e t+2)
 const online = (r, t) => [t, t + 2].filter(i => r.seats[i] && r.seats[i].sid);
-// a dupla que ganhou a rodada ainda precisa escolher quem começa a próxima?
-function pickWait(r) {
-  const x = r.g && r.g.result;
-  return !!x && x.team !== null && !r.over && !x.picked && online(r, x.team).length > 0;
+// a dupla vencedora ainda não escolheu quem começa? (enquanto isso ninguém joga)
+function waiting(r) {
+  const p = r.g && r.g.pick;
+  return !!p && !p.done && !r.g.result && online(r, p.team).length > 0;
 }
 
 function checkBlock(r) {
@@ -132,13 +136,13 @@ function checkBlock(r) {
 function advance(r, s) { r.g.turn = (s + 1) % 4; r.g.log = null; checkBlock(r); }
 function pass(r, s) {
   const g = r.g;
-  if (!g || g.result || g.turn !== s || !g.board.length || legal(r, s).length) return; // só toca quem não tem peça
+  if (!g || g.result || waiting(r) || g.turn !== s || !g.board.length || legal(r, s).length) return; // só toca quem não tem peça
   advance(r, s); g.log = { passou: [s] }; g.seq++; g.last = 'pass';
 }
 
-function play(r, s, i, end, t) {
+function play(r, s, i, end, t, hard) {
   const g = r.g;
-  if (!g || g.result || g.turn !== s || !legal(r, s).includes(i)) return;
+  if (!g || g.result || waiting(r) || g.turn !== s || !legal(r, s).includes(i)) return;
   const c = cands(r, s, i).find(c => c.e === end && c.t === (t | 0));
   if (!c) return;                                   // posição inválida ou ocupada
   const p = g.hands[s][i], dbl = p[0] === p[1], pos = { cx: c.cx, cy: c.cy, w: c.w, h: c.h, rot: c.rot };
@@ -159,12 +163,13 @@ function play(r, s, i, end, t) {
     else { g.board.push([c.a, c.b]); g.pos.push(pos); g.by.push(s); }
     g.ends[end] = c.face;
   }
+  const slam = !!hard && g.hands[s].length === 1; // "bater com força" só vale na última peça
   g.hands[s].splice(i, 1);
   g.mustSix = false; g.seq++; g.last = 'play';
   if (!g.hands[s].length) {
     const kind = both && dbl ? 'cruzada' : both ? 'lá-e-lô' : dbl ? 'carroça' : 'batida simples';
     const base = { 'cruzada': r.c6 ? 6 : 4, 'lá-e-lô': 3, 'carroça': 2, 'batida simples': 1 }[kind];
-    finish(r, s, base, kind);
+    finish(r, s, base, kind, slam ? pos : null);
   } else advance(r, s);
 }
 
@@ -187,16 +192,16 @@ function botPick(r, s) {
 }
 function tick(r) {
   const g = r.g;
-  if (!g || g.result || r.timer) return;
+  if (!g || g.result || r.timer || waiting(r)) return;
   const x = r.seats[g.turn];
   if (!x || !x.bot) return;
   r.timer = setTimeout(() => {
     r.timer = null;
     const g = r.g;
-    if (!g || g.result) return;
+    if (!g || g.result || waiting(r)) return;
     const s = g.turn;
     if (!r.seats[s] || !r.seats[s].bot) return;
-    if (!legal(r, s).length) pass(r, s); else { const [i, end, t] = botPick(r, s); play(r, s, i, end, t); }
+    if (!legal(r, s).length) pass(r, s); else { const [i, end, t] = botPick(r, s); play(r, s, i, end, t, g.hands[s].length === 1 && Math.random() < .4); }
     push(r); tick(r);
   }, BOT_MS);
 }
@@ -237,7 +242,7 @@ function lockName(r, t) {
 const strip = c => ({ e: c.e, t: c.t, a: c.a, b: c.b, cx: c.cx, cy: c.cy, w: c.w, h: c.h, rot: c.rot, px: c.face ? c.face.px : 0, py: c.face ? c.face.py : 0, fx: c.face ? c.face.dx : 0, fy: c.face ? c.face.dy : 0 });
 function view(r, you) {
   const g = r.g;
-  const mine = g && !g.result && g.turn === you;
+  const mine = g && !g.result && g.turn === you && !waiting(r);
   return {
     code: r.c, teamNames: r.teamNames, you,
     seats: r.seats.map(x => x && { name: x.name, on: !!x.sid || !!x.bot, bot: !!x.bot }),
@@ -250,7 +255,8 @@ function view(r, you) {
     legal: mine ? legal(r, you) : [],
     cand: mine ? Object.fromEntries(legal(r, you).map(i => [i, cands(r, you, i).map(strip)])) : {},
     log: g ? g.log : null, canPass: !!g && mine && g.board.length > 0 && !legal(r, you).length,
-    result: g && g.result ? { ...g.result, pickWait: pickWait(r), canPick: pickWait(r) && team(you) === g.result.team } : null,
+    result: g ? g.result : null,
+    pick: waiting(r) ? { team: g.pick.team, canPick: team(you) === g.pick.team } : null,
     mustSix: g ? g.mustSix : false
   };
 }
@@ -292,7 +298,7 @@ io.on('connection', sock => {
     push(room);
   });
   sock.on('start', () => { if (room && seat === 0 && room.seats.every(Boolean) && !room.g) { deal(room); push(room); tick(room); } });
-  sock.on('play', ({ i, end, t }) => { if (room) { play(room, seat, i, end, t); push(room); tick(room); } });
+  sock.on('play', ({ i, end, t, hard }) => { if (room) { play(room, seat, i, end, t, hard); push(room); tick(room); } });
   sock.on('pass', () => { if (room) { pass(room, seat); push(room); tick(room); } });
   // nome da dupla: um propõe, o parceiro precisa aceitar; depois de aceito não muda mais
   sock.on('tpropose', n => {
@@ -312,13 +318,14 @@ io.on('connection', sock => {
     else { if (!p.ok.includes(seat)) p.ok.push(seat); if (p.ok.length >= 2) lockName(room, tm); }
     push(room);
   });
-  // a dupla que ganhou a rodada escolhe quem da dupla começa a próxima
+  // a dupla que ganhou a rodada escolhe quem da dupla começa a próxima (com a rodada já aberta)
   sock.on('pick', s => {
     s = +s;
-    if (!room || seat < 0 || !pickWait(room)) return;
-    const x = room.g.result;
-    if (team(seat) !== x.team || !(s >= 0 && s < 4) || team(s) !== x.team || !room.seats[s]) return;
-    room.starter = s; x.starter = s; x.picked = true; push(room);
+    if (!room || seat < 0 || !waiting(room)) return;
+    const p = room.g.pick;
+    if (team(seat) !== p.team || !(s >= 0 && s < 4) || team(s) !== p.team || !room.seats[s]) return;
+    p.done = true; room.g.turn = s; room.g.start = s; room.starter = s;
+    push(room); tick(room);
   });
   // jukebox: qualquer um da mesa adiciona e pula; só quem adicionou (ou o dono) remove da fila
   sock.on('jbadd', v => {
@@ -345,11 +352,11 @@ io.on('connection', sock => {
     if (k >= 0 && (room.jb.q[k].seat === seat || seat === 0)) { room.jb.q.splice(k, 1); pushJb(room); }
   });
   sock.on('next', () => {
-    if (!room || !room.g || !room.g.result || pickWait(room)) return; // espera a dupla vencedora escolher quem começa
+    if (!room || !room.g || !room.g.result) return;
     if (room.over) { room.score = [0, 0]; room.over = false; room.starter = null; room.mult = 1; }
     deal(room); push(room); tick(room);
   });
-  sock.on('disconnect', () => { if (room && room.seats[seat]) { room.seats[seat].sid = null; push(room); } });
+  sock.on('disconnect', () => { if (room && room.seats[seat]) { room.seats[seat].sid = null; push(room); tick(room); } });
 });
 
 srv.listen(process.env.PORT || 3000, () => console.log('Dominó em http://localhost:' + (process.env.PORT || 3000)));
