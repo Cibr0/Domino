@@ -6,13 +6,17 @@ app.get('/sala/:c', (q, r) => r.sendFile(__dirname + '/public/index.html'));
 const fs = require('fs'), PF = __dirname + '/profiles.json';
 let profs = {}; try { profs = JSON.parse(fs.readFileSync(PF, 'utf8')); } catch (e) {}
 let ptm = null; const saveP = () => { clearTimeout(ptm); ptm = setTimeout(() => fs.writeFile(PF, JSON.stringify(profs), () => {}), 500); };
-const prof = t => profs[t] || (profs[t] = { coins: 100, owned: [], sel: {} });
+const prof = t => {
+  const p = profs[t] || (profs[t] = { coins: 100, owned: [], sel: {} });
+  if (p.owned.includes('efeitos')) { p.owned = p.owned.filter(x => x !== 'efeitos'); ['fogo', 'gelo', 'neon', 'ouro'].forEach(k => p.owned.push('fx:' + k)); } // migra o antigo pacote
+  return p;
+};
 const BETS = [0, 10, 25, 50, 100], FXIDS = ['fogo', 'gelo', 'neon', 'ouro'];
 const MESAS = [['azul', 'Azul', '#1f3f6b', '#14294a'], ['vinho', 'Vinho', '#6b1f2f', '#4a1420'], ['roxo', 'Roxo', '#4a2a6b', '#31194a'], ['preto', 'Preta', '#2a2a2a', '#141414'], ['cafe', 'Café', '#8a4b12', '#5e3009'], ['rosa', 'Rosa', '#8a2f62', '#5e1d41']];
 const PECAS = [['preta', 'Preta', '#2b2b2b', '#f3ead3', '#000'], ['azul', 'Azul', '#cfe3ff', '#12305a', '#2b5a9a'], ['rosa', 'Rosa', '#ffd3e6', '#6a1040', '#b03070'], ['verde', 'Verde', '#d3f2d6', '#124a1c', '#2e8a3f'], ['ouro', 'Dourada', '#f4d57a', '#4a3300', '#9a7410']];
 const SHOP = [
   { id: 'forca', nome: 'Bater com força', preco: 1000, desc: 'Libera o botão 💥 na última peça (já vem com o efeito padrão).' },
-  { id: 'efeitos', nome: 'Pacote de efeitos', preco: 1500, req: 'forca', desc: 'Fogo, gelo, neon e ouro para escolher no perfil.' },
+  ...[['fogo', 'Fogo', '🔥'], ['gelo', 'Gelo', '❄️'], ['neon', 'Neon', '⚡'], ['ouro', 'Ouro', '👑']].map(([k, n, ico]) => ({ id: 'fx:' + k, slot: 'fx', nome: n, ico, preco: 1500, req: 'forca', desc: 'Efeito do bater com força.' })),
   ...MESAS.map(([k, n, a, b]) => ({ id: 'mesa:' + k, slot: 'mesa', nome: 'Mesa ' + n, preco: 500, val: [a, b], desc: 'Só você vê.' })),
   ...PECAS.map(([k, n, f, p, st]) => ({ id: 'peca:' + k, slot: 'peca', nome: 'Peças ' + n, preco: 700, val: { f, p, s: st }, desc: 'Só você vê.' }))
 ];
@@ -183,7 +187,7 @@ function play(r, s, i, end, t, hard) {
   }
   const pr = r.seats[s] && !r.seats[s].bot ? prof(r.seats[s].token) : null;
   const slam = !!hard && g.hands[s].length === 1 && (!pr || pr.owned.includes('forca')); // só quem comprou
-  const fx = pr && pr.owned.includes('efeitos') && FXIDS.includes(pr.sel.fx) ? pr.sel.fx : 'padrao';
+  const fx = pr && pr.sel.fx && pr.owned.includes(pr.sel.fx) ? pr.sel.fx.slice(3) : 'padrao';
   // // "bater com força" só vale na última peça
   g.hands[s].splice(i, 1);
   g.mustSix = false; g.seq++; g.last = 'play';
@@ -320,7 +324,7 @@ io.on('connection', sock => {
     if (!tk || !['mesa', 'peca', 'fx'].includes(slot)) return;
     const p = prof(tk);
     if (!id) delete p.sel[slot];
-    else if (slot === 'fx' ? (FXIDS.includes(id) && p.owned.includes('efeitos')) : (p.owned.includes(id) && (SHOP.find(x => x.id === id) || {}).slot === slot)) p.sel[slot] = id;
+    else if ((p.owned.includes(id) && (SHOP.find(x => x.id === id) || {}).slot === slot)) p.sel[slot] = id;
     else return;
     saveP(); sock.emit('profile', p);
   });
@@ -411,6 +415,12 @@ io.on('connection', sock => {
     if (!room || !room.g || !room.g.result) return;
     if (room.over) { room.score = [0, 0]; room.over = false; room.starter = null; room.mult = 1; }
     deal(room); push(room); tick(room);
+  });
+  sock.on('leave', () => {   // voltar ao menu: antes de começar libera a vaga; durante o jogo fica offline
+    if (room && room.seats[seat]) {
+      if (!room.g) { room.seats[seat] = null; if (!room.tlock[team(seat)]) room.tprop[team(seat)] = null; } else room.seats[seat].sid = null;
+      const r = room; room = null; seat = -1; push(r); tick(r);
+    }
   });
   sock.on('disconnect', () => { if (room && room.seats[seat]) { room.seats[seat].sid = null; push(room); tick(room); } });
 });

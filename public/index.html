@@ -51,19 +51,24 @@ input[type=checkbox]{width:1.1rem;height:1.1rem;padding:0;vertical-align:middle}
 #shopb{position:fixed;left:12px;bottom:12px;width:42px;height:42px;padding:0;border-radius:50%;background:#0007;color:var(--marfim);border:1px solid #fff3;z-index:15;opacity:.6;font-size:1.1rem}#shopb:hover,#jbb:hover{opacity:1}
 #pov{z-index:25}#pov>div{max-height:85vh;overflow:auto;min-width:min(340px,90vw);text-align:left}#pov h2{margin:0}#pov .jq{color:var(--marfim);background:#1b1b1b;color:#f3ead3;margin:.2rem 0}#pov input{border:2px solid var(--madeira);border-radius:6px;padding:.4rem}
 html,body{overflow-x:hidden}#entrada{align-content:start}
+
+.ph{display:flex;justify-content:space-between;align-items:center;gap:1rem}.ph b{font-size:1.3rem}.x{padding:.2rem .7rem;font-size:1.1rem}
+.tabs{display:flex;gap:.4rem}.tb{flex:1;display:grid;justify-items:center;padding:.4rem;background:#0002;color:var(--tinta);border-color:#0003}.tb span{font-size:1.5rem;line-height:1.2}.tb.on{background:var(--ambar)}
+.gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:.5rem}.cd{display:grid;justify-items:center;gap:.2rem;padding:.6rem .3rem;background:#fff6;color:var(--tinta);border:2px solid #0002}.cd.on{border-color:var(--ambar);background:#e0a52633}.cd:disabled{opacity:.55}
+.sw{display:block;width:44px;height:44px;border-radius:10px;border:2px solid #0004}.sw.ic{display:grid;place-items:center;font-size:1.6rem;font-style:normal;background:#0002}.mo{font-weight:700}
 </style></head><body>
 <div class="c" id="entrada"><h1>Domino Br</h1>
 <input id="nome" placeholder="Seu nome" maxlength="16">
 <div id="menu" style="display:grid;gap:.6rem"><span class="pl" id="moedas" style="justify-self:center">💰 100</span><button id="bjogar">Jogar</button><button id="bperfil" class="sec">Perfil</button></div>
 <button id="criar" style="display:none">Entrar na mesa</button><p id="info" style="margin:0"></p><p id="erro" style="color:#ffb4a8;margin:0"></p></div>
 <div id="mesa">
- <div class="top"><span id="placar"></span><span id="tpanel"></span><span><button id="som" class="sec" title="Ligar/desligar o som">🔊</button> <button id="copiar">Copiar link da mesa</button></span></div>
+ <div class="top"><span id="placar"></span><span id="tpanel"></span><span><button id="voltar" class="sec" title="Voltar ao menu">← Menu</button> <button id="som" class="sec" title="Ligar/desligar o som">🔊</button> <button id="copiar">Copiar link da mesa</button></span></div>
  <div class="top" style="justify-content:center"><span class="pl" id="p2"></span></div>
  <div class="meio"><span class="pl" id="p3"></span><div id="board"></div><span class="pl" id="p1"></span></div>
  <div><div class="msg" id="msg"></div>
   <div class="msg" id="pickw" style="display:none"></div>
   <div class="msg" id="optw" style="display:none"><label>Jogo até <select id="win"></select> pontos</label> &nbsp; <label>Aposta <select id="bet"></select></label> &nbsp; <label><input type="checkbox" id="c6"> Cruzada vale 6 e fecha o jogo</label></div>
-  <div style="text-align:center"><span class="pl" id="p0"></span> <button id="passar">Tocar</button> <button id="forca" style="display:none">💥 Bater com força</button> <button id="ordenar">Ordenar peças</button> <button id="iniciar">Iniciar jogo</button></div><div id="hand"></div></div>
+  <div style="text-align:center"><span class="pl" id="p0"></span> <button id="passar">Tocar</button> <select id="fxsel" style="display:none"></select> <button id="forca" style="display:none">💥 Bater com força</button> <button id="ordenar">Ordenar peças</button> <button id="iniciar">Iniciar jogo</button></div><div id="hand"></div></div>
 <button id="jbb" title="Jukebox">🎵</button>
  <div class="jbp off" id="jbp">
   <div id="jbplayer"></div><audio id="jba" preload="auto"></audio>
@@ -93,33 +98,38 @@ const PCOL0={f:'#f3ead3',p:'#1b1b1b',s:'#6b4423'};let PCOL=PCOL0;
 const FX={padrao:{cor:['#ffd24a','#ff7a2f','#fff3c4','#f3ead3'],ring:'255,220,120',txt:'💥 BATEU FORTE!',fill:'#ffd24a',st:'#5a1200'},fogo:{cor:['#ff3b1a','#ff8a1a','#ffd21a','#7a0d00'],ring:'255,90,30',txt:'🔥 PEGOU FOGO!',fill:'#ff6a1a',st:'#4a0a00'},gelo:{cor:['#bfe9ff','#6cc6ff','#ffffff','#3a8fd9'],ring:'150,210,255',txt:'❄️ CONGELOU!',fill:'#bfe9ff',st:'#0a3560'},neon:{cor:['#ff2bd6','#2bffe9','#fffb2b','#7a2bff'],ring:'255,43,214',txt:'⚡ ELÉTRICO!',fill:'#2bffe9',st:'#3a0a5a'},ouro:{cor:['#ffd700','#fff3a0','#c89b00','#ffffff'],ring:'255,215,0',txt:'👑 REI DA MESA!',fill:'#ffd700',st:'#4a3300'}};
 const FXN={fogo:'Fogo',gelo:'Gelo',neon:'Neon',ouro:'Ouro'};
 let tt=0;function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',3000)}
-function pnl(x){const o=$('pov');o.innerHTML='<div>'+x+'<button class="sec" id="px">Fechar</button></div>';o.style.display='grid';$('px').onclick=()=>{o.style.display='none';curP=null}}
+function pnl(t,x){const o=$('pov');o.innerHTML=`<div><div class="ph"><b>${t}</b><button class="sec x" id="px" title="Fechar">✕</button></div>${x}</div>`;o.style.display='grid';$('px').onclick=()=>{o.style.display='none';curP=null}}
 function applyTheme(){const m=SH.find(x=>x.id===P.sel.mesa),k=SH.find(x=>x.id===P.sel.peca),r=document.documentElement.style;
  r.setProperty('--feltro',m?m.val[0]:'#1f4d3a');r.setProperty('--feltro2',m?m.val[1]:'#17382b');PCOL=k?k.val:PCOL0;if(S)draw()}
 sock.on('shop',x=>SH=x);
 sock.on('profile',p=>{P=p;applyTheme();$('moedas').textContent='💰 '+p.coins;if(curP&&$('pov').style.display!=='none')curP()});
 sock.on('connect',()=>sock.emit('hello',{token}));
-function shopP(){curP=shopP;let x=`<h2>Loja</h2><div>💰 ${P.coins} moedas</div>`;
- const sec=(t,f)=>`<b>${t}</b>`+SH.filter(f).map(it=>{const own=P.owned.includes(it.id),blk=it.req&&!P.owned.includes(it.req),sw=it.slot==='mesa'?it.val[0]:it.slot==='peca'?it.val.f:'';
-  return `<div class="jq"><span>${sw?`<i style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${sw};vertical-align:middle"></i> `:''}${esc(it.nome)}<br><small>${esc(it.desc)}</small></span>${own?'✓':`<button data-b="${it.id}" ${blk||P.coins<it.preco?'disabled':''}>${it.preco} 💰</button>`}</div>`}).join('');
- pnl(x+sec('Bater com força',i=>!i.slot)+sec('Cor da mesa',i=>i.slot==='mesa')+sec('Cor das peças',i=>i.slot==='peca'));
- document.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>sock.emit('buy',b.dataset.b))}
-function perfP(){curP=perfP;const own=id=>P.owned.includes(id);
- const row=(t,slot,it)=>`<b>${t}</b><div>`+[['','Padrão'],...it].map(([id,n])=>`<button class="${(P.sel[slot]||'')===id?'':'sec'}" data-e="${slot}|${id}">${esc(n)}</button>`).join(' ')+'</div>';
- let x=`<h2>Perfil</h2><div><b>${esc(localStorage.dnome||'Jogador')}</b> · 💰 ${P.coins}<br><small>Se as moedas acabarem, voltam para 100. Cores de mesa e peças só aparecem para você.</small></div>`;
- x+=row('Cor da mesa','mesa',SH.filter(i=>i.slot==='mesa'&&own(i.id)).map(i=>[i.id,i.nome]))+row('Cor das peças','peca',SH.filter(i=>i.slot==='peca'&&own(i.id)).map(i=>[i.id,i.nome]));
- x+=own('forca')?'<div>💥 Bater com força: liberado</div>':'<div><small>💥 Bater com força: não comprado</small></div>';
- if(own('efeitos'))x+=row('Efeito ao bater com força','fx',Object.entries(FXN));
- pnl(x+'<button class="sec" id="pshop">Ir para a loja</button>');$('pshop').onclick=shopP;
+let hubM='shop',hubT='mesa';
+const TABS=[['mesa','🟩','Mesa'],['peca','🎲','Peças'],['forca','💥','Força'],['fx','✨','Efeitos']];
+function hub(m){if(m)hubM=m;curP=hub;const sh=hubM==='shop',own=id=>P.owned.includes(id);
+ const tabs=TABS.map(([k,i,n])=>`<button class="tb${hubT===k?' on':''}" data-t="${k}"><span>${i}</span><small>${n}</small></button>`).join('');
+ let items=SH.filter(i=>hubT==='forca'?!i.slot:i.slot===hubT);if(!sh)items=items.filter(i=>own(i.id));
+ const sw=i=>i.slot==='mesa'?`<i class="sw" style="background:${i.val[0]}"></i>`:i.slot==='peca'?`<i class="sw" style="background:${i.val.f};border-color:${i.val.s}"></i>`:`<i class="sw ic">${i.ico||'💥'}</i>`;
+ const std=!sh&&hubT!=='forca'?`<button class="cd${P.sel[hubT]?'':' on'}" data-e="${hubT}|"><i class="sw ic">∅</i><b>Padrão</b><small>${P.sel[hubT]?'Equipar':'Equipado'}</small></button>`:'';
+ const cards=items.map(i=>{const o=own(i.id),eq=P.sel[i.slot]===i.id,blk=i.req&&!own(i.req);
+  const act=sh?(o?'✓ Comprado':blk?'Requer Força':i.preco+' 💰'):(!i.slot?'Liberado':eq?'Equipado':'Equipar');
+  return `<button class="cd${eq?' on':''}" ${sh?`data-b="${i.id}"`:i.slot?`data-e="${i.slot}|${i.id}"`:''} ${sh&&(o||blk||P.coins<i.preco)?'disabled':''}>${sw(i)}<b>${esc(i.nome)}</b><small>${act}</small></button>`}).join('');
+ pnl(sh?'Loja':'Perfil',`<div class="mo">💰 ${P.coins}${sh?'':' · '+esc(localStorage.dnome||'Jogador')}</div><div class="tabs">${tabs}</div><div class="gr">${std+cards||'<small>Nada aqui ainda.</small>'}</div>`+(sh?'':'<small>Sem moedas? Voltam para 100. Cores de mesa e peças só você vê.</small>'));
+ document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{hubT=b.dataset.t;hub()});
+ document.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>sock.emit('buy',b.dataset.b));
  document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{const[s,i]=b.dataset.e.split('|');sock.emit('equip',{slot:s,id:i})})}
-function jogarP(){curP=null;pnl(`<h2>Jogar</h2><button id="cpub">Criar sala pública</button><input id="cpw" placeholder="Senha da sala privada" maxlength="20"><button id="cpriv" class="sec">Criar sala privada</button><hr><input id="ccod" placeholder="Código da sala" maxlength="8"><input id="cpw2" placeholder="Senha (se for privada)" maxlength="20"><button id="cent">Entrar com código</button><hr><b>Salas públicas</b> <button id="rfs" class="sec">↻</button><div id="rl"></div>`);
+function fxRefresh(on){const s=$('fxsel'),o=SH.filter(i=>i.slot==='fx'&&P.owned.includes(i.id)),sig=o.map(i=>i.id).join()+'|'+(P.sel.fx||'');s.style.display=on&&o.length?'':'none';if(s.dataset.sig===sig)return;s.dataset.sig=sig;
+ s.innerHTML='<option value="">✨ Efeito padrão</option>'+o.map(i=>`<option value="${i.id}">${i.ico} ${esc(i.nome)}</option>`).join('');s.value=P.sel.fx||''}
+$('fxsel').onchange=e=>sock.emit('equip',{slot:'fx',id:e.target.value});
+$('voltar').onclick=()=>{if(confirm('Sair da mesa e voltar ao menu?')){sock.emit('leave');setTimeout(()=>location.href='/',200)}};
+function jogarP(){curP=null;pnl('Jogar',`<button id="cpub">Criar sala pública</button><input id="cpw" placeholder="Senha da sala privada" maxlength="20"><button id="cpriv" class="sec">Criar sala privada</button><hr><input id="ccod" placeholder="Código da sala" maxlength="8"><input id="cpw2" placeholder="Senha (se for privada)" maxlength="20"><button id="cent">Entrar com código</button><hr><b>Salas públicas</b> <button id="rfs" class="sec">↻</button><div id="rl"></div>`);
  $('cpub').onclick=()=>sock.emit('create',{name:nome(),token,priv:false});
  $('cpriv').onclick=()=>sock.emit('create',{name:nome(),token,priv:true,pw:$('cpw').value});
  $('cent').onclick=()=>{pwTry=$('cpw2').value;sock.emit('join',{code:$('ccod').value.trim(),name:nome(),token,pw:pwTry})};
  $('rfs').onclick=()=>sock.emit('list');sock.emit('list')}
 sock.on('rooms',l=>{const e=$('rl');if(!e)return;e.innerHTML=l.length?l.map(r=>`<div class="jq"><span>${esc(r.host||'?')} · ${r.n}/4${r.bet?' · '+r.bet+' 💰':''}${r.on?' · em jogo':''}</span><button data-j="${r.c}">Entrar</button></div>`).join(''):'<small>Nenhuma sala pública agora.</small>';
  e.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>sock.emit('join',{code:b.dataset.j,name:nome(),token}))});
-$('bjogar').onclick=jogarP;$('bperfil').onclick=perfP;$('shopb').onclick=shopP;
+$('bjogar').onclick=jogarP;$('bperfil').onclick=()=>hub('perfil');$('shopb').onclick=()=>hub('shop');
 sock.on('needpw',c=>{const w=prompt('Esta sala é privada. Digite a senha:');if(w){pwTry=w;sock.emit('join',{code:c,name:nome(),token,pw:w})}});
 if(code){$('menu').style.display='none';$('criar').style.display='';$('criar').textContent='Entrar na mesa '+code.toUpperCase();$('info').textContent='Você foi convidado para uma mesa.'}
 $('criar').onclick=()=>sock.emit('join',{code,name:nome(),token,pw:pwTry});
@@ -252,7 +262,7 @@ function draw(){
   S.pick?(S.pick.canPick?'Vocês ganharam a rodada! Vejam suas peças e escolham quem começa.':'Aguardando a dupla '+tn[S.pick.team]+' escolher quem começa…'):S.result?'':(S.log?nm(S.log.passou[0])+' tocou. ':'')+(S.turn===me?(S.canPass?'Você não tem peça que sirva ou caiba na mesa: clique em Tocar.':S.mustSix?'Sua vez: jogue a carroça de sena (6-6).':selKey?'Escolha onde colocar: clique numa posição tracejada na mesa.':'Sua vez: clique numa peça para escolher onde colocá-la (ou arraste).'):'Vez de '+nm(S.turn)+'.');
  drawBoard();drawPick();
  const lastP=S.started&&!S.result&&!S.pick&&S.turn===me&&S.hand.length===1&&S.legal.length>0;
- if(!lastP)hardOn=false;$('forca').style.display=lastP&&P.owned.includes('forca')?'':'none';$('forca').classList.toggle('on',hardOn);$('forca').textContent=hardOn?'💥 Com força: LIGADO':'💥 Bater com força';
+ if(!lastP)hardOn=false;fxRefresh(lastP&&P.owned.includes('forca'));$('forca').style.display=lastP&&P.owned.includes('forca')?'':'none';$('forca').classList.toggle('on',hardOn);$('forca').textContent=hardOn?'💥 Com força: LIGADO':'💥 Bater com força';
  const keys=S.hand.map(p=>p[0]+'-'+p[1]);order=order.filter(k=>keys.includes(k));keys.forEach(k=>order.includes(k)||order.push(k));
  $('hand').innerHTML='';
  order.forEach((k,pos)=>{const [a,b]=k.split('-').map(Number),i=S.hand.findIndex(p=>p[0]===a&&p[1]===b),ok=S.legal.includes(i);
