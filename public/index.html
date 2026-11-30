@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dominó em Duplas</title>
+<title>Domino Br</title>
 <style>
 :root{--feltro:#1f4d3a;--feltro2:#17382b;--marfim:#f3ead3;--tinta:#1b1b1b;--ambar:#e0a526;--madeira:#6b4423}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 40%,var(--feltro),var(--feltro2));color:var(--marfim);font-family:system-ui,sans-serif}
@@ -47,17 +47,21 @@ input[type=checkbox]{width:1.1rem;height:1.1rem;padding:0;vertical-align:middle}
 @keyframes shake{0%,100%{transform:none}10%{transform:translate(-14px,8px) rotate(-.8deg)}25%{transform:translate(12px,-10px) rotate(.7deg)}40%{transform:translate(-9px,-6px)}55%{transform:translate(7px,6px)}70%{transform:translate(-4px,3px)}85%{transform:translate(2px,-2px)}}
 @media(prefers-reduced-motion:no-preference){.shake{animation:shake .6s ease-out}}
 @media(prefers-reduced-motion:no-preference){.pc{transition:transform .12s}.pc.ok:hover{transform:translateY(-6px)}}
+#toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:#000d;color:#fff;padding:.5rem .9rem;border-radius:8px;z-index:40;display:none}
+#shopb{position:fixed;left:12px;bottom:12px;width:42px;height:42px;padding:0;border-radius:50%;background:#0007;color:var(--marfim);border:1px solid #fff3;z-index:15;opacity:.6;font-size:1.1rem}#shopb:hover,#jbb:hover{opacity:1}
+#pov{z-index:25}#pov>div{max-height:85vh;overflow:auto;min-width:min(340px,90vw);text-align:left}#pov h2{margin:0}#pov .jq{color:var(--marfim);background:#1b1b1b;color:#f3ead3;margin:.2rem 0}#pov input{border:2px solid var(--madeira);border-radius:6px;padding:.4rem}
 </style></head><body>
-<div class="c" id="entrada"><h1>Dominó em Duplas</h1>
+<div class="c" id="entrada"><h1>Domino Br</h1>
 <input id="nome" placeholder="Seu nome" maxlength="16">
-<button id="criar">Criar mesa</button><p id="info" style="margin:0"></p><p id="erro" style="color:#ffb4a8;margin:0"></p></div>
+<div id="menu" style="display:grid;gap:.6rem"><span class="pl" id="moedas" style="justify-self:center">🪙 100</span><button id="bjogar">Jogar</button><button id="bperfil" class="sec">Perfil</button></div>
+<button id="criar" style="display:none">Entrar na mesa</button><p id="info" style="margin:0"></p><p id="erro" style="color:#ffb4a8;margin:0"></p></div>
 <div id="mesa">
  <div class="top"><span id="placar"></span><span id="tpanel"></span><span><button id="som" class="sec" title="Ligar/desligar o som">🔊</button> <button id="copiar">Copiar link da mesa</button></span></div>
  <div class="top" style="justify-content:center"><span class="pl" id="p2"></span></div>
  <div class="meio"><span class="pl" id="p3"></span><div id="board"></div><span class="pl" id="p1"></span></div>
  <div><div class="msg" id="msg"></div>
   <div class="msg" id="pickw" style="display:none"></div>
-  <div class="msg" id="optw" style="display:none"><label>Jogo até <select id="win"></select> pontos</label> &nbsp; <label><input type="checkbox" id="c6"> Cruzada vale 6 e fecha o jogo</label></div>
+  <div class="msg" id="optw" style="display:none"><label>Jogo até <select id="win"></select> pontos</label> &nbsp; <label>Aposta <select id="bet"></select></label> &nbsp; <label><input type="checkbox" id="c6"> Cruzada vale 6 e fecha o jogo</label></div>
   <div style="text-align:center"><span class="pl" id="p0"></span> <button id="passar">Tocar</button> <button id="forca" style="display:none">💥 Bater com força</button> <button id="ordenar">Ordenar peças</button> <button id="iniciar">Iniciar jogo</button></div><div id="hand"></div></div>
 <button id="jbb" title="Jukebox">🎵</button>
  <div class="jbp off" id="jbp">
@@ -71,7 +75,7 @@ input[type=checkbox]{width:1.1rem;height:1.1rem;padding:0;vertical-align:middle}
   <div class="jbh">Playlist inteira: use o link /playlist?list=… do YouTube. Link de vídeo adiciona só aquele vídeo.</div>
  </div>
 </div>
-<div id="tip"></div><div id="flash"></div><canvas id="fx"></canvas>
+<button id="shopb" title="Loja">🛍</button><div class="ov" id="pov"></div><div id="toast"></div><div id="tip"></div><div id="flash"></div><canvas id="fx"></canvas>
 <div class="ov" id="ov"><div id="ovc"></div></div>
 <script src="/socket.io/socket.io.js"></script>
 <script>
@@ -82,16 +86,49 @@ const code=(location.pathname.match(/^\/sala\/(\w+)/)||[])[1];
 let S=null,order=[],pending=null,dragIdx=null,teamSig='',selKey=null,lastKey=null,tipTimer=0;
 $('nome').value=localStorage.dnome||'';
 const nome=()=>(localStorage.dnome=$('nome').value.trim()||'Jogador');
-[2,3,4,5,6,8,10].forEach(n=>$('win').add(new Option(n,n)));
-if(code){$('criar').textContent='Entrar na mesa '+code.toUpperCase();$('info').textContent='Você foi convidado para uma mesa.'}
-$('criar').onclick=()=>code?sock.emit('join',{code,name:nome(),token}):sock.emit('create',{name:nome(),token});
+[2,3,4,5,6,8,10].forEach(n=>$('win').add(new Option(n,n)));[0,10,25,50,100].forEach(n=>$('bet').add(new Option(n?n+' 🪙':'sem aposta',n)));
+let SH=[],P={coins:100,owned:[],sel:{}},curP=null,pwTry='';
+const PCOL0={f:'#f3ead3',p:'#1b1b1b',s:'#6b4423'};let PCOL=PCOL0;
+const FX={padrao:{cor:['#ffd24a','#ff7a2f','#fff3c4','#f3ead3'],ring:'255,220,120',txt:F.txt,fill:'#ffd24a',st:'#5a1200'},fogo:{cor:['#ff3b1a','#ff8a1a','#ffd21a','#7a0d00'],ring:'255,90,30',txt:'🔥 PEGOU FOGO!',fill:'#ff6a1a',st:'#4a0a00'},gelo:{cor:['#bfe9ff','#6cc6ff','#ffffff','#3a8fd9'],ring:'150,210,255',txt:'❄️ CONGELOU!',fill:'#bfe9ff',st:'#0a3560'},neon:{cor:['#ff2bd6','#2bffe9','#fffb2b','#7a2bff'],ring:'255,43,214',txt:'⚡ ELÉTRICO!',fill:'#2bffe9',st:'#3a0a5a'},ouro:{cor:['#ffd700','#fff3a0','#c89b00','#ffffff'],ring:'255,215,0',txt:'👑 REI DA MESA!',fill:'#ffd700',st:'#4a3300'}};
+const FXN={fogo:'Fogo',gelo:'Gelo',neon:'Neon',ouro:'Ouro'};
+let tt=0;function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',3000)}
+function pnl(x){const o=$('pov');o.innerHTML='<div>'+x+'<button class="sec" id="px">Fechar</button></div>';o.style.display='grid';$('px').onclick=()=>{o.style.display='none';curP=null}}
+function applyTheme(){const m=SH.find(x=>x.id===P.sel.mesa),k=SH.find(x=>x.id===P.sel.peca),r=document.documentElement.style;
+ r.setProperty('--feltro',m?m.val[0]:'#1f4d3a');r.setProperty('--feltro2',m?m.val[1]:'#17382b');PCOL=k?k.val:PCOL0;if(S)draw()}
+sock.on('shop',x=>SH=x);
+sock.on('profile',p=>{P=p;applyTheme();$('moedas').textContent='🪙 '+p.coins;if(curP&&$('pov').style.display!=='none')curP()});
+sock.on('connect',()=>sock.emit('hello',{token}));
+function shopP(){curP=shopP;let x=`<h2>Loja</h2><div>🪙 ${P.coins} moedas</div>`;
+ const sec=(t,f)=>`<b>${t}</b>`+SH.filter(f).map(it=>{const own=P.owned.includes(it.id),blk=it.req&&!P.owned.includes(it.req),sw=it.slot==='mesa'?it.val[0]:it.slot==='peca'?it.val.f:'';
+  return `<div class="jq"><span>${sw?`<i style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${sw};vertical-align:middle"></i> `:''}${esc(it.nome)}<br><small>${esc(it.desc)}</small></span>${own?'✓':`<button data-b="${it.id}" ${blk||P.coins<it.preco?'disabled':''}>${it.preco} 🪙</button>`}</div>`}).join('');
+ pnl(x+sec('Bater com força',i=>!i.slot)+sec('Cor da mesa',i=>i.slot==='mesa')+sec('Cor das peças',i=>i.slot==='peca'));
+ document.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>sock.emit('buy',b.dataset.b))}
+function perfP(){curP=perfP;const own=id=>P.owned.includes(id);
+ const row=(t,slot,it)=>`<b>${t}</b><div>`+[['','Padrão'],...it].map(([id,n])=>`<button class="${(P.sel[slot]||'')===id?'':'sec'}" data-e="${slot}|${id}">${esc(n)}</button>`).join(' ')+'</div>';
+ let x=`<h2>Perfil</h2><div><b>${esc(localStorage.dnome||'Jogador')}</b> · 🪙 ${P.coins}<br><small>Se as moedas acabarem, voltam para 100. Cores de mesa e peças só aparecem para você.</small></div>`;
+ x+=row('Cor da mesa','mesa',SH.filter(i=>i.slot==='mesa'&&own(i.id)).map(i=>[i.id,i.nome]))+row('Cor das peças','peca',SH.filter(i=>i.slot==='peca'&&own(i.id)).map(i=>[i.id,i.nome]));
+ x+=own('forca')?'<div>💥 Bater com força: liberado</div>':'<div><small>💥 Bater com força: não comprado</small></div>';
+ if(own('efeitos'))x+=row('Efeito ao bater com força','fx',Object.entries(FXN));
+ pnl(x+'<button class="sec" id="pshop">Ir para a loja</button>');$('pshop').onclick=shopP;
+ document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{const[s,i]=b.dataset.e.split('|');sock.emit('equip',{slot:s,id:i})})}
+function jogarP(){curP=null;pnl(`<h2>Jogar</h2><button id="cpub">Criar sala pública</button><input id="cpw" placeholder="Senha da sala privada" maxlength="20"><button id="cpriv" class="sec">Criar sala privada</button><hr><input id="ccod" placeholder="Código da sala" maxlength="8"><input id="cpw2" placeholder="Senha (se for privada)" maxlength="20"><button id="cent">Entrar com código</button><hr><b>Salas públicas</b> <button id="rfs" class="sec">↻</button><div id="rl"></div>`);
+ $('cpub').onclick=()=>sock.emit('create',{name:nome(),token,priv:false});
+ $('cpriv').onclick=()=>sock.emit('create',{name:nome(),token,priv:true,pw:$('cpw').value});
+ $('cent').onclick=()=>{pwTry=$('cpw2').value;sock.emit('join',{code:$('ccod').value.trim(),name:nome(),token,pw:pwTry})};
+ $('rfs').onclick=()=>sock.emit('list');sock.emit('list')}
+sock.on('rooms',l=>{const e=$('rl');if(!e)return;e.innerHTML=l.length?l.map(r=>`<div class="jq"><span>${esc(r.host||'?')} · ${r.n}/4${r.bet?' · '+r.bet+' 🪙':''}${r.on?' · em jogo':''}</span><button data-j="${r.c}">Entrar</button></div>`).join(''):'<small>Nenhuma sala pública agora.</small>';
+ e.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>sock.emit('join',{code:b.dataset.j,name:nome(),token}))});
+$('bjogar').onclick=jogarP;$('bperfil').onclick=perfP;$('shopb').onclick=shopP;
+sock.on('needpw',c=>{const w=prompt('Esta sala é privada. Digite a senha:');if(w){pwTry=w;sock.emit('join',{code:c,name:nome(),token,pw:w})}});
+if(code){$('menu').style.display='none';$('criar').style.display='';$('criar').textContent='Entrar na mesa '+code.toUpperCase();$('info').textContent='Você foi convidado para uma mesa.'}
+$('criar').onclick=()=>sock.emit('join',{code,name:nome(),token,pw:pwTry});
 sock.on('created',c=>history.replaceState(0,'','/sala/'+c));
-sock.on('erro',e=>$('erro').textContent=e);
-sock.on('connect',()=>{const c=(location.pathname.match(/^\/sala\/(\w+)/)||[])[1];if(c&&S)sock.emit('join',{code:c,name:nome(),token})});
-$('copiar').onclick=()=>{navigator.clipboard.writeText(location.href);$('copiar').textContent='Link copiado!'};
+sock.on('erro',e=>{$('erro').textContent=e;toast(e)});
+sock.on('connect',()=>{const c=(location.pathname.match(/^\/sala\/(\w+)/)||[])[1];if(c&&S)sock.emit('join',{code:c,name:nome(),token,pw:pwTry})});
+$('copiar').onclick=()=>{navigator.clipboard.writeText(S&&S.pw?'Domino Br: '+location.href+'\nSenha: '+S.pw:location.href);$('copiar').textContent='Link copiado!'};
 $('iniciar').onclick=()=>sock.emit('start');
 $('passar').onclick=()=>sock.emit('pass');
-$('c6').onchange=$('win').onchange=()=>sock.emit('opt',{c6:$('c6').checked,win:+$('win').value});
+$('c6').onchange=$('win').onchange=$('bet').onchange=()=>sock.emit('opt',{c6:$('c6').checked,win:+$('win').value,bet:+$('bet').value});
 $('ordenar').onclick=()=>{const v=k=>k.split('-').reduce((x,y)=>x+ +y,0);order.sort((a,b)=>v(a)-v(b)||a.localeCompare(b));draw()};
 $('ov').onclick=e=>{if(e.target.id==='ov'&&!(S&&S.result)){$('ov').style.display='none';pending=null}};
 addEventListener('resize',()=>S&&drawBoard());
@@ -120,8 +157,8 @@ function knock(){const c=ac();if(!c||mudo)return;const t=c.currentTime;[0,.17].f
 /* ---------- desenho ---------- */
 const U=20; // 1 unidade da mesa = 20px (peça comum = 4x2 unidades)
 const PH=[[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,1,2,6,7,8]]; // peça deitada: o 6 fica em 2 fileiras de 3 ao longo da peça
-const half=(v,ox)=>PH[v].map(i=>`<circle cx="${ox+10+(i%3)*10}" cy="${10+((i/3)|0)*10}" r="3.4" fill="#1b1b1b"/>`).join('');
-const body=(a,b)=>`<rect x="1" y="1" width="78" height="38" rx="6" fill="#f3ead3" stroke="#6b4423" stroke-width="2"/><line x1="40" y1="6" x2="40" y2="34" stroke="#6b4423" stroke-width="2"/>`+half(a,0)+half(b,40);
+const half=(v,ox)=>PH[v].map(i=>`<circle cx="${ox+10+(i%3)*10}" cy="${10+((i/3)|0)*10}" r="3.4" fill="${PCOL.p}"/>`).join('');
+const body=(a,b)=>`<rect x="1" y="1" width="78" height="38" rx="6" fill="${PCOL.f}" stroke="${PCOL.s}" stroke-width="2"/><line x1="40" y1="6" x2="40" y2="34" stroke="${PCOL.s}" stroke-width="2"/>`+half(a,0)+half(b,40);
 const handSvg=(a,b)=>`<svg width="40" height="80" viewBox="0 0 40 80"><g transform="translate(40 0) rotate(90)">${body(a,b)}</g></svg>`;
 const place=q=>`translate(${q.cx*U} ${q.cy*U}) rotate(${q.rot}) translate(-40 -20)`;
 const fits=(p,v)=>p[0]===v||p[1]===v;
@@ -201,9 +238,9 @@ function pill(k,s){
 
 function draw(){
  const me=S.you,tn=S.teamNames,nm=i=>S.seats[i]?S.seats[i].name+(S.seats[i].on?'':' (offline)'):'vaga';
- $('entrada').style.display='none';$('mesa').style.display='grid';
+ $('entrada').style.display='none';$('mesa').style.display='grid';$('bet').value=S.bet;
  [me,(me+1)%4,(me+2)%4,(me+3)%4].forEach((s,k)=>pill(k,s));
- $('placar').textContent=`${tn[me%2]} ${S.score[me%2]} x ${S.score[1-me%2]} ${tn[1-me%2]} (até ${S.win})`+(S.mult>1?` · rodada valendo ×${S.mult}`:'');
+ $('placar').textContent=`${tn[me%2]} ${S.score[me%2]} x ${S.score[1-me%2]} ${tn[1-me%2]} (até ${S.win})`+(S.mult>1?` · rodada valendo ×${S.mult}`:'')+(S.bet?` · aposta ${S.bet} 🪙`:'');
  drawTeam();
  const full=S.seats.every(Boolean);
  $('optw').style.display=S.started?'none':'';$('c6').checked=S.c6;$('win').value=S.win;$('c6').disabled=$('win').disabled=me!==0;
@@ -214,7 +251,7 @@ function draw(){
   S.pick?(S.pick.canPick?'Vocês ganharam a rodada! Vejam suas peças e escolham quem começa.':'Aguardando a dupla '+tn[S.pick.team]+' escolher quem começa…'):S.result?'':(S.log?nm(S.log.passou[0])+' tocou. ':'')+(S.turn===me?(S.canPass?'Você não tem peça que sirva ou caiba na mesa: clique em Tocar.':S.mustSix?'Sua vez: jogue a carroça de sena (6-6).':selKey?'Escolha onde colocar: clique numa posição tracejada na mesa.':'Sua vez: clique numa peça para escolher onde colocá-la (ou arraste).'):'Vez de '+nm(S.turn)+'.');
  drawBoard();drawPick();
  const lastP=S.started&&!S.result&&!S.pick&&S.turn===me&&S.hand.length===1&&S.legal.length>0;
- if(!lastP)hardOn=false;$('forca').style.display=lastP?'':'none';$('forca').classList.toggle('on',hardOn);$('forca').textContent=hardOn?'💥 Com força: LIGADO':'💥 Bater com força';
+ if(!lastP)hardOn=false;$('forca').style.display=lastP&&P.owned.includes('forca')?'':'none';$('forca').classList.toggle('on',hardOn);$('forca').textContent=hardOn?'💥 Com força: LIGADO':'💥 Bater com força';
  const keys=S.hand.map(p=>p[0]+'-'+p[1]);order=order.filter(k=>keys.includes(k));keys.forEach(k=>order.includes(k)||order.push(k));
  $('hand').innerHTML='';
  order.forEach((k,pos)=>{const [a,b]=k.split('-').map(Number),i=S.hand.findIndex(p=>p[0]===a&&p[1]===b),ok=S.legal.includes(i);
@@ -230,7 +267,7 @@ function draw(){
  if(S.result)resultGate();
  else if(!pending)$('ov').style.display='none'}
 sock.on('state',s=>{
- S=s;if(!location.pathname.startsWith('/sala/'))history.replaceState(0,'','/sala/'+s.code);
+ if(!S)$('pov').style.display='none';S=s;if(!location.pathname.startsWith('/sala/'))history.replaceState(0,'','/sala/'+s.code);
  const key=s.round+':'+s.seq;
  const fresh=lastKey!==null&&key!==lastKey&&s.seq>0;
  if(fresh){if(s.result&&s.result.hard)slamPending=true;else s.last==='pass'?knock():clack()}   // som de quem jogou ou tocou (bater com força tem som próprio)
@@ -247,7 +284,7 @@ let hardOn=false,slamPending=false,slamKey='',slamUntil=0,slamTm=0,fxRaf=0;
 $('forca').onclick=()=>{hardOn=!hardOn;draw()};
 function slam(){const c=ac();if(!c||mudo)return;const t=c.currentTime;
  ruido(c,t,.2,900,1.4,'lowpass');ruido(c,t,.07,3500,1.1,'highpass');tom(c,t,150,35,.5,1);tom(c,t+.02,90,30,.65,.9);ruido(c,t+.1,.35,300,.6,'lowpass')}
-function slamFx(at){
+function slamFx(at,fxid){const F=FX[fxid]||FX.padrao;
  slam();
  const cv=$('fx'),dpr=window.devicePixelRatio||1,W=innerWidth,H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;
  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
@@ -258,21 +295,21 @@ function slamFx(at){
  const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
  const fl=$('flash');fl.style.transition='none';fl.style.opacity=calm?.3:.9;requestAnimationFrame(()=>{fl.style.transition='opacity .5s ease-out';fl.style.opacity=0});
  if(!calm){const m=$('mesa');m.classList.remove('shake');void m.offsetWidth;m.classList.add('shake');setTimeout(()=>m.classList.remove('shake'),650)}
- const cor=['#ffd24a','#ff7a2f','#fff3c4','#f3ead3'];
+ const cor=F.cor;
  const sp=Array.from({length:calm?0:70},()=>{const a=Math.random()*6.283,v=3+Math.random()*9;return{x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-2,l:1,d:.012+Math.random()*.02,r:2+Math.random()*3,c:cor[(Math.random()*4)|0]}});
  const t0=performance.now();cancelAnimationFrame(fxRaf);
  const loop=now=>{const t=(now-t0)/1000;g.clearRect(0,0,W,H);
-  for(let i=0;i<3;i++){const tt=t-i*.12;if(tt<0||tt>.7)continue;g.beginPath();g.arc(x,y,tt*420,0,6.283);g.strokeStyle=`rgba(255,220,120,${1-tt/.7})`;g.lineWidth=8*(1-tt/.7)+1;g.stroke()}
+  for(let i=0;i<3;i++){const tt=t-i*.12;if(tt<0||tt>.7)continue;g.beginPath();g.arc(x,y,tt*420,0,6.283);g.strokeStyle=`rgba(${F.ring},${1-tt/.7})`;g.lineWidth=8*(1-tt/.7)+1;g.stroke()}
   sp.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.35;p.vx*=.98;p.l-=p.d;if(p.l<=0)return;g.globalAlpha=p.l;g.fillStyle=p.c;g.beginPath();g.arc(p.x,p.y,p.r,0,6.283);g.fill()});
   g.globalAlpha=t<1?1:Math.max(0,(1.35-t)/.35);
-  if(g.globalAlpha>0){const k=1+Math.max(0,.4-t)*1.5;g.save();g.translate(x,y-70-Math.min(t,1)*30);g.scale(k,k);g.font='900 40px system-ui,sans-serif';g.textAlign='center';g.lineWidth=7;g.lineJoin='round';g.strokeStyle='#5a1200';g.fillStyle='#ffd24a';g.strokeText('💥 BATEU FORTE!',0,0);g.fillText('💥 BATEU FORTE!',0,0);g.restore()}
+  if(g.globalAlpha>0){const k=1+Math.max(0,.4-t)*1.5;g.save();g.translate(x,y-70-Math.min(t,1)*30);g.scale(k,k);g.font='900 40px system-ui,sans-serif';g.textAlign='center';g.lineWidth=7;g.lineJoin='round';g.strokeStyle=F.st;g.fillStyle=F.fill;g.strokeText(F.txt,0,0);g.fillText(F.txt,0,0);g.restore()}
   g.globalAlpha=1;
   if(t<1.4)fxRaf=requestAnimationFrame(loop);else g.clearRect(0,0,W,H)};
  fxRaf=requestAnimationFrame(loop)}
 // bateu com força: mostra o efeito na mesa e só depois abre a tela de resultado
 function resultGate(){const r=S.result;
  if(r.hard){
-  if(slamPending){slamPending=false;slamUntil=Date.now()+1500;slamFx(r.at)}
+  if(slamPending){slamPending=false;slamUntil=Date.now()+1500;slamFx(r.at,S.result&&S.result.fx)}
   const w=slamUntil-Date.now();
   if(w>0){$('ov').style.display='none';clearTimeout(slamTm);slamTm=setTimeout(()=>{if(S&&S.result)showResult()},w);return}}
  showResult()}
@@ -285,7 +322,7 @@ function showResult(){
   nm=i=>S.seats[i]?esc(S.seats[i].name):'vaga',who=i=>i===me?'Você':nm(i);
  const hands=r.hands.map((h,s)=>`<div class="hl${s===r.seat?' w':''}">${s===r.seat?'⭐ ':''}${who(s)} <small>(${esc(tn[s%2])})</small>: ${h.length?h.map(p=>p.join('-')).join(' ')+' · '+r.sums[s]+' pts':'sem peças'}</div>`).join('');
  let head,sub;
- const banner=S.over?`<div class="bn">🏆 Dupla vencedora: ${T(r.winnerTeam)}!</div>`:'';
+ const banner=S.over?`<div class="bn">🏆 Dupla vencedora: ${T(r.winnerTeam)}!${r.bet?`<br><small>${r.winnerTeam===me%2?'Você ganhou':'Você perdeu'} ${r.bet} 🪙</small>`:''}</div>`:'';
  if(r.team===null){head='🤝 Jogo trancado e empatado';sub=`Ninguém pontua. A próxima rodada vale <b>×${r.nextMult}</b>.`}
  else if(r.kind==='tranca'){head=`🔒 Jogo trancado! ${who(r.seat)} ficou com menos pontos na mão (${r.sums[r.seat]})`;sub=`${T(r.team)} ganha <b>${pts(r.pts)}</b>`+(r.mult>1?` (${r.base} × ${r.mult} da rodada dobrada)`:'')+'.'}
  else{head=`🎉 ${who(r.seat)} bateu com ${KIND[r.kind]}${S.over?' e fechou o jogo':''}${r.hard?' — com força! 💥':'!'}`;sub=`${T(r.team)} faz <b>${pts(r.pts)}</b>`+(r.mult>1?` (${r.base} × ${r.mult} da rodada dobrada)`:'')+'.'}

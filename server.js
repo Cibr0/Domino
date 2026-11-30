@@ -3,6 +3,20 @@ const app = express(), srv = http.createServer(app), io = new Server(srv);
 app.use(express.static(__dirname + '/public'));
 app.get('/sala/:c', (q, r) => r.sendFile(__dirname + '/public/index.html'));
 
+const fs = require('fs'), PF = __dirname + '/profiles.json';
+let profs = {}; try { profs = JSON.parse(fs.readFileSync(PF, 'utf8')); } catch (e) {}
+let ptm = null; const saveP = () => { clearTimeout(ptm); ptm = setTimeout(() => fs.writeFile(PF, JSON.stringify(profs), () => {}), 500); };
+const prof = t => profs[t] || (profs[t] = { coins: 100, owned: [], sel: {} });
+const BETS = [0, 10, 25, 50, 100], FXIDS = ['fogo', 'gelo', 'neon', 'ouro'];
+const MESAS = [['azul', 'Azul', '#1f3f6b', '#14294a'], ['vinho', 'Vinho', '#6b1f2f', '#4a1420'], ['roxo', 'Roxo', '#4a2a6b', '#31194a'], ['preto', 'Preta', '#2a2a2a', '#141414'], ['cafe', 'Café', '#8a4b12', '#5e3009'], ['rosa', 'Rosa', '#8a2f62', '#5e1d41']];
+const PECAS = [['preta', 'Preta', '#2b2b2b', '#f3ead3', '#000'], ['azul', 'Azul', '#cfe3ff', '#12305a', '#2b5a9a'], ['rosa', 'Rosa', '#ffd3e6', '#6a1040', '#b03070'], ['verde', 'Verde', '#d3f2d6', '#124a1c', '#2e8a3f'], ['ouro', 'Dourada', '#f4d57a', '#4a3300', '#9a7410']];
+const SHOP = [
+  { id: 'forca', nome: 'Bater com força', preco: 1000, desc: 'Libera o botão 💥 na última peça (já vem com o efeito padrão).' },
+  { id: 'efeitos', nome: 'Pacote de efeitos', preco: 1500, req: 'forca', desc: 'Fogo, gelo, neon e ouro para escolher no perfil.' },
+  ...MESAS.map(([k, n, a, b]) => ({ id: 'mesa:' + k, slot: 'mesa', nome: 'Mesa ' + n, preco: 500, val: [a, b], desc: 'Só você vê.' })),
+  ...PECAS.map(([k, n, f, p, st]) => ({ id: 'peca:' + k, slot: 'peca', nome: 'Peças ' + n, preco: 700, val: { f, p, s: st }, desc: 'Só você vê.' }))
+];
+const sendProf = x => x && x.sid && io.to(x.sid).emit('profile', prof(x.token));
 const WINS = [2, 3, 4, 5, 6, 8, 10]; // pontuações que o dono da mesa pode escolher
 const BOT_MS = 1000;                  // tempo que o bot "pensa" antes de jogar
 const rooms = {};
@@ -19,7 +33,7 @@ function newRoom() {
     tlock: [false, false],      // nome da dupla já confirmado (não muda mais)
     mult: 1,                    // multiplicador da próxima rodada (dobra a cada empate)
     c6: false,                  // opção: cruzada vale 6 e fecha o jogo
-    win: 6,                     // pontos para vencer a partida
+    win: 6, bet: 0, priv: false, pw: '', // aposta por jogador; sala privada com senha
     round: 0,
     timer: null, pickTeam: null,
     jb: { now: null, q: [], t0: 0, n: 0 }, // jukebox: música tocando, fila, quando começou, contador de ids
@@ -100,7 +114,7 @@ function cands(r, s, i) {
   return out;
 }
 
-function finish(r, seat, base, kind, at) {
+function finish(r, seat, base, kind, at, fx) {
   const g = r.g, pts = seat === null ? 0 : base * g.mult;
   if (seat !== null) { r.score[team(seat)] += pts; r.starter = seat; r.mult = 1; }
   else { r.starter = g.start; r.mult = g.mult * 2; }          // empate: próxima rodada vale em dobro
@@ -111,9 +125,13 @@ function finish(r, seat, base, kind, at) {
     seat, team: seat === null ? null : team(seat), pts, base, kind, hands: g.hands, sums: g.hands.map(sum),
     mult: g.mult, nextMult: r.mult,
     starter: r.starter,      // só vale no empate (nas demais, a dupla vencedora escolhe ao abrir a rodada)
-    hard: !!at, at: at || null, // bateu com força? (efeito na tela) e onde foi a última peça
+    hard: !!at, at: at || null, fx: fx || 'padrao', bet: r.bet, // bateu com força? (efeito na tela) e onde foi a última peça
     winnerTeam: !r.over ? null : (kind === 'cruzada' && r.c6) ? team(seat) : (r.score[0] >= r.score[1] ? 0 : 1)
   };
+  if (r.over && r.bet) {   // acerta as moedas: quem ganhou recebe a aposta, quem perdeu paga (zerou? volta a 100)
+    r.seats.forEach((x, i) => { if (!x || x.bot) return; const p = prof(x.token); p.coins = Math.max(0, p.coins + (team(i) === g.result.winnerTeam ? r.bet : -r.bet)); if (p.coins <= 0) p.coins = 100; });
+    saveP(); r.seats.forEach(sendProf);
+  }
 }
 
 // jogadores humanos conectados de uma dupla (assentos t e t+2)
@@ -163,13 +181,16 @@ function play(r, s, i, end, t, hard) {
     else { g.board.push([c.a, c.b]); g.pos.push(pos); g.by.push(s); }
     g.ends[end] = c.face;
   }
-  const slam = !!hard && g.hands[s].length === 1; // "bater com força" só vale na última peça
+  const pr = r.seats[s] && !r.seats[s].bot ? prof(r.seats[s].token) : null;
+  const slam = !!hard && g.hands[s].length === 1 && (!pr || pr.owned.includes('forca')); // só quem comprou
+  const fx = pr && pr.owned.includes('efeitos') && FXIDS.includes(pr.sel.fx) ? pr.sel.fx : 'padrao';
+  // // "bater com força" só vale na última peça
   g.hands[s].splice(i, 1);
   g.mustSix = false; g.seq++; g.last = 'play';
   if (!g.hands[s].length) {
     const kind = both && dbl ? 'cruzada' : both ? 'lá-e-lô' : dbl ? 'carroça' : 'batida simples';
     const base = { 'cruzada': r.c6 ? 6 : 4, 'lá-e-lô': 3, 'carroça': 2, 'batida simples': 1 }[kind];
-    finish(r, s, base, kind, slam ? pos : null);
+    finish(r, s, base, kind, slam ? pos : null, fx);
   } else advance(r, s);
 }
 
@@ -257,30 +278,58 @@ function view(r, you) {
     log: g ? g.log : null, canPass: !!g && mine && g.board.length > 0 && !legal(r, you).length,
     result: g ? g.result : null,
     pick: waiting(r) ? { team: g.pick.team, canPick: team(you) === g.pick.team } : null,
-    mustSix: g ? g.mustSix : false
+    mustSix: g ? g.mustSix : false, bet: r.bet, priv: r.priv, pw: you === 0 ? r.pw : undefined
   };
 }
 function push(r) { r.seats.forEach((x, i) => x && x.sid && io.to(x.sid).emit('state', view(r, i))); }
 
 io.on('connection', sock => {
-  let room = null, seat = -1;
+  let room = null, seat = -1, tk = null;
   const sit = (r, name, token) => {
     let i = r.seats.findIndex(x => x && x.token === token);
     if (i < 0) i = r.seats.findIndex(x => !x);
     if (i < 0) return sock.emit('erro', 'Sala cheia.');
-    r.seats[i] = { name: (name || 'Jogador').slice(0, 16), token, sid: sock.id };
+    token = String(token || '').slice(0, 80); if (!token) return;
+    r.seats[i] = { name: (name || 'Jogador').slice(0, 16), token, sid: sock.id }; tk = token; prof(token); saveP(); sock.emit('shop', SHOP); sendProf(r.seats[i]);
     room = r; seat = i; push(r); sock.emit('jb', jbView(r));
   };
-  sock.on('create', ({ name, token }) => { const r = newRoom(); sock.emit('created', r.c); sit(r, name, token); });
-  sock.on('join', ({ code, name, token }) => {
+  sock.on('hello', ({ token } = {}) => { if (typeof token !== 'string' || !token || token.length > 80) return; tk = token; sock.emit('shop', SHOP); sock.emit('profile', prof(token)); });
+  sock.on('create', ({ name, token, priv, pw }) => {
+    pw = String(pw || '').slice(0, 20);
+    if (priv && pw.length < 3) return sock.emit('erro', 'A senha precisa ter pelo menos 3 caracteres.');
+    const r = newRoom(); r.priv = !!priv; r.pw = priv ? pw : ''; sock.emit('created', r.c); sit(r, name, token);
+  });
+  sock.on('join', ({ code, name, token, pw }) => {
     const r = rooms[(code || '').toUpperCase()];
-    r ? sit(r, name, token) : sock.emit('erro', 'Sala não encontrada.');
+    if (!r) return sock.emit('erro', 'Sala não encontrada.');
+    const had = r.seats.some(x => x && x.token === token);   // quem já estava sentado volta sem senha
+    if (r.priv && !had && String(pw || '') !== r.pw) return sock.emit(pw ? 'erro' : 'needpw', pw ? 'Senha incorreta.' : r.c);
+    sit(r, name, token);
+  });
+  sock.on('list', () => sock.emit('rooms', Object.values(rooms).filter(r => !r.priv && r.seats.some(x => x && x.sid) && r.seats.some(x => !x))
+    .slice(0, 30).map(r => ({ c: r.c, host: (r.seats.find(x => x) || {}).name, n: r.seats.filter(Boolean).length, on: !!r.g, bet: r.bet }))));
+  sock.on('buy', id => {
+    const it = SHOP.find(x => x.id === id); if (!it || !tk) return;
+    const p = prof(tk); if (p.owned.includes(id)) return;
+    if (it.req && !p.owned.includes(it.req)) return sock.emit('erro', 'Compre "Bater com força" primeiro.');
+    if (p.coins < it.preco) return sock.emit('erro', 'Moedas insuficientes.');
+    p.coins -= it.preco; p.owned.push(id); if (it.slot) p.sel[it.slot] = id;
+    saveP(); sock.emit('profile', p);
+  });
+  sock.on('equip', ({ slot, id } = {}) => {
+    if (!tk || !['mesa', 'peca', 'fx'].includes(slot)) return;
+    const p = prof(tk);
+    if (!id) delete p.sel[slot];
+    else if (slot === 'fx' ? (FXIDS.includes(id) && p.owned.includes('efeitos')) : (p.owned.includes(id) && (SHOP.find(x => x.id === id) || {}).slot === slot)) p.sel[slot] = id;
+    else return;
+    saveP(); sock.emit('profile', p);
   });
   // só o dono da mesa muda as opções, e só antes de começar
   sock.on('opt', v => {
     if (!room || seat !== 0 || room.g || !v) return;
     if ('c6' in v) room.c6 = !!v.c6;
     if (WINS.includes(+v.win)) room.win = +v.win;
+    if (BETS.includes(+v.bet)) room.bet = +v.bet;
     push(room);
   });
   // o dono da mesa só pode colocar bot em lugar vazio, antes de começar
@@ -297,7 +346,14 @@ io.on('connection', sock => {
     if (!room.tlock[team(i)]) room.tprop[team(i)] = null;
     push(room);
   });
-  sock.on('start', () => { if (room && seat === 0 && room.seats.every(Boolean) && !room.g) { deal(room); push(room); tick(room); } });
+  sock.on('start', () => { if (room && seat === 0 && room.seats.every(Boolean) && !room.g) {
+    if (room.bet) {
+      if (room.seats.some(x => x.bot)) return sock.emit('erro', 'Aposta só vale em mesa sem bots.');
+      const lack = room.seats.find(x => prof(x.token).coins < room.bet);
+      if (lack) return sock.emit('erro', lack.name + ' não tem moedas para essa aposta.');
+    }
+    deal(room); push(room); tick(room);
+  } });
   sock.on('play', ({ i, end, t, hard }) => { if (room) { play(room, seat, i, end, t, hard); push(room); tick(room); } });
   sock.on('pass', () => { if (room) { pass(room, seat); push(room); tick(room); } });
   // nome da dupla: um propõe, o parceiro precisa aceitar; depois de aceito não muda mais
@@ -359,4 +415,4 @@ io.on('connection', sock => {
   sock.on('disconnect', () => { if (room && room.seats[seat]) { room.seats[seat].sid = null; push(room); tick(room); } });
 });
 
-srv.listen(process.env.PORT || 3000, () => console.log('Dominó em http://localhost:' + (process.env.PORT || 3000)));
+srv.listen(process.env.PORT || 3000, () => console.log('Domino Br em http://localhost:' + (process.env.PORT || 3000)));
