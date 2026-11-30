@@ -554,7 +554,18 @@
       .mo {
         font-weight: 700;
       }
-    </style>
+    
+/* ---------- modo 3D (liga/desliga no botão 3D) ---------- */
+body.d3 .meio{perspective:1300px;perspective-origin:50% 25%}
+body.d3 #board{transform:rotateX(34deg) scale(.96);transform-origin:50% 70%;transform-style:preserve-3d;border-radius:28px;
+ box-shadow:inset 0 0 50px #0007,0 38px 40px -18px #000c,0 0 0 8px #0003;background:radial-gradient(ellipse at 50% 40%,#fff1,#0003)}
+body.d3 #bsvg .bp{filter:drop-shadow(0 1px 0 #0005) drop-shadow(0 2px 0 #0005) drop-shadow(0 3px 0 #0006) drop-shadow(0 4px 0 #0006) drop-shadow(0 10px 6px #0009)}
+body.d3 #hand{perspective:800px}
+body.d3 .pc{transform-style:preserve-3d;transform:rotateX(14deg)}
+body.d3 .pc svg{filter:drop-shadow(0 1px 0 #0005) drop-shadow(0 2px 0 #0005) drop-shadow(0 3px 0 #0006) drop-shadow(0 8px 6px #0008)}
+body.d3 .pc.sel{transform:translateY(-14px) rotateX(-8deg) scale(1.08)}
+@media (prefers-reduced-motion:no-preference){body.d3 .pc{transition:transform .18s}body.d3 .pc.ok:hover{transform:translateY(-12px) rotateX(-10deg) scale(1.08)}}
+</style>
   </head>
   <body>
     <div class="c" id="entrada">
@@ -1505,7 +1516,7 @@
           y = H / 2;
         try {
           const svg = $("bsvg");
-          if (svg && at) {
+          if (svg && at && !document.body.classList.contains("d3")) {
             const p = svg.createSVGPoint();
             p.x = at.cx * U;
             p.y = at.cy * U;
@@ -2025,5 +2036,13 @@
         $("jbgo").disabled = false;
       };
     </script>
-  </body>
+  <script>
+(function(){
+ const on=localStorage.d3!=='0';document.body.classList.toggle('d3',on);
+ const b=document.createElement('button');b.id='b3d';b.textContent='3D: '+(on?'ligado':'desligado');
+ b.onclick=()=>{const v=document.body.classList.toggle('d3');localStorage.d3=v?'1':'0';b.textContent='3D: '+(v?'ligado':'desligado')};
+ document.getElementById('ordenar').after(' ',b);
+})();
+</script>
+</body>
 </html>
