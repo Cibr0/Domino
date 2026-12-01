@@ -5,7 +5,32 @@ app.get('/sala/:c', (q, r) => r.sendFile(__dirname + '/public/index.html'));
 
 const fs = require('fs'), PF = __dirname + '/profiles.json';
 let profs = {}; try { profs = JSON.parse(fs.readFileSync(PF, 'utf8')); } catch (e) {}
-let ptm = null; const saveP = () => { clearTimeout(ptm); ptm = setTimeout(() => fs.writeFile(PF, JSON.stringify(profs), () => {}), 500); };
+// ---- moedas/perfis: arquivo local + banco Upstash Redis (sobrevive a deploys) ----
+// Defina UPSTASH_REDIS_REST_URL e UPSTASH_REDIS_REST_TOKEN no Render. Sem elas, só o arquivo local (some a cada deploy).
+const UP = process.env.UPSTASH_REDIS_REST_URL, UT = process.env.UPSTASH_REDIS_REST_TOKEN, DBKEY = 'dominobr:profiles';
+const rcmd = async cmd => {
+  const r = await fetch(UP, { method: 'POST', headers: { Authorization: 'Bearer ' + UT }, body: JSON.stringify(cmd) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return (await r.json()).result;
+};
+let dbReady = !(UP && UT);   // só grava no banco depois de ler: evita apagar tudo se a leitura falhar
+(async function dbLoad() {
+  if (dbReady) return console.log('Banco não configurado: moedas só em arquivo local.');
+  for (;;) {
+    try { const v = await rcmd(['GET', DBKEY]); if (v) Object.assign(profs, JSON.parse(v)); dbReady = true; return console.log('Perfis carregados do banco.'); }
+    catch (e) { console.log('Banco indisponível, tentando de novo:', e.message); await new Promise(res => setTimeout(res, 5000)); }
+  }
+})();
+let ptm = null;
+const saveP = () => {
+  clearTimeout(ptm);
+  ptm = setTimeout(() => {
+    const j = JSON.stringify(profs);
+    fs.writeFile(PF, j, () => {});
+    if (UP && UT && dbReady) rcmd(['SET', DBKEY, j]).catch(e => console.log('Falha ao salvar no banco:', e.message));
+  }, 500);
+};
+const pkm = (r, pt) => r.peeks.get(pt) || r.peeks.set(pt, new Map()).get(pt); // permissões: dono da mão -> (espectador -> wait/ok/no)
 const prof = t => {
   const p = profs[t] || (profs[t] = { coins: 100, owned: [], sel: {} });
   if (p.owned.includes('efeitos')) { p.owned = p.owned.filter(x => x !== 'efeitos'); ['fogo', 'gelo', 'neon', 'ouro'].forEach(k => p.owned.push('fx:' + k)); } // migra o antigo pacote
@@ -40,7 +65,7 @@ function newRoom() {
     c6: false,                  // opção: cruzada vale 6 e fecha o jogo
     win: 6, bet: 0, priv: false, pw: '', // aposta por jogador; sala privada com senha
     round: 0,
-    specs: [], specAt: 0, swapped: false, // plateia: { name, token, sid }
+    specs: [], specAt: 0, swapped: false, peeks: new Map(), // plateia: { name, token, sid }
     timer: null, pickTeam: null,
     jb: { now: null, q: [], t0: 0, n: 0 }, // jukebox: música tocando, fila, quando começou, contador de ids
     tchain: Promise.resolve(), jbt: null
@@ -284,6 +309,7 @@ function view(r, you) {
     log: g ? g.log : null, canPass: !!g && mine && g.board.length > 0 && !legal(r, you).length,
     result: g ? g.result : null,
     pick: waiting(r) ? { team: g.pick.team, canPick: team(you) === g.pick.team } : null,
+    peekq: you >= 0 && r.seats[you] ? [...pkm(r, r.seats[you].token)].map(([tok, st]) => { const sp = r.specs.find(y => y.token === tok); return sp && { tok, name: sp.name, st }; }).filter(Boolean) : [],
     specs: r.specs.map(x => x.name), swap: swapOn(r) ? { name: r.specs[0].name, mine: false } : null,
     mustSix: g ? g.mustSix : false, bet: r.bet, priv: r.priv, pw: you === 0 ? r.pw : undefined
   };
@@ -292,7 +318,8 @@ function view(r, you) {
 function swapOn(r) { return r.over && r.g && r.g.result && !r.swapped && r.specs.length > 0; }
 function specView(r, x) {
   const v = view(r, 0); // espectador vê a mesa do assento 0, sem mão, sem jogadas e sem controles
-  return Object.assign(v, { you: 0, spec: true, hand: [], legal: [], cand: {}, canPass: false, tprop: null, pw: undefined,
+  const st = r.seats.map(p => p && (p.bot ? 'ok' : pkm(r, p.token).get(x.token) || null)); // só vê a mão de quem permitiu
+  return Object.assign(v, { pk: st, hands: r.g ? r.g.hands.map((h, i) => st[i] === 'ok' ? h : null) : [], you: 0, spec: true, hand: [], legal: [], cand: {}, canPass: false, tprop: null, pw: undefined,
     pick: v.pick && { team: v.pick.team, canPick: false },
     swap: swapOn(r) ? { name: r.specs[0].name, mine: r.specs[0].token === x.token } : null });
 }
@@ -353,10 +380,11 @@ io.on('connection', sock => {
   });
   // só o dono da mesa muda as opções, e só antes de começar
   sock.on('opt', v => {
-    if (!room || seat !== 0 || room.g || !v) return;
-    if ('c6' in v) room.c6 = !!v.c6;
-    if (WINS.includes(+v.win)) room.win = +v.win;
-    if (BETS.includes(+v.bet)) room.bet = +v.bet;
+    if (!room || seat !== 0 || !v) return;
+    const idle = !room.g, between = !room.g || !!room.g.result;   // c6 e pontuação: só antes de começar; aposta: entre rodadas
+    if (idle && 'c6' in v) room.c6 = !!v.c6;
+    if (idle && WINS.includes(+v.win)) room.win = +v.win;
+    if (between && BETS.includes(+v.bet)) room.bet = +v.bet;
     push(room);
   });
   // o dono da mesa só pode colocar bot em lugar vazio, antes de começar
@@ -414,8 +442,8 @@ io.on('connection', sock => {
   });
   // jukebox: qualquer um da mesa adiciona e pula; só quem adicionou (ou o dono) remove da fila
   sock.on('jbadd', v => {
-    if (!room || seat < 0 || !v || !Array.isArray(v.items)) return;
-    const j = room.jb, by = room.seats[seat].name;
+    if (!room || !v || !Array.isArray(v.items)) return;   // plateia também pode pôr música
+    const j = room.jb, by = seat >= 0 ? room.seats[seat].name : ((room.specs.find(y => y.sid === sock.id) || {}).name || 'Plateia');
     for (const x of v.items.slice(0, 100)) {
       if (j.q.length >= 200) break;
       if (!x || typeof x.ref !== 'string') continue;
@@ -423,25 +451,40 @@ io.on('connection', sock => {
       if (x.kind === 'yt' && YT_ID.test(x.ref)) it = { kind: 'yt', ref: x.ref, title: 'Carregando…' };
       else if (x.kind === 'audio' && x.ref.length <= 300 && AUDIO.test(x.ref)) it = { kind: 'audio', ref: x.ref, title: fileName(x.ref) };
       if (!it) continue;
-      it.id = ++j.n; it.by = by; it.seat = seat;
+      it.id = ++j.n; it.by = by; it.seat = seat; it.tok = tk;
       j.q.push(it); titleFor(room, it);
       if (!j.now) jbNext(room);
     }
     pushJb(room);
   });
   sock.on('jbskip', () => { if (room && seat >= 0) { jbNext(room); pushJb(room); } });
-  sock.on('jbend', id => { if (room && seat >= 0 && room.jb.now && room.jb.now.id === id) { jbNext(room); pushJb(room); } }); // o 1º cliente que avisa avança; os outros são ignorados
+  sock.on('jbend', id => { if (room && room.jb.now && room.jb.now.id === id) { jbNext(room); pushJb(room); } }); // o 1º cliente que avisa avança; os outros são ignorados
   sock.on('jbdel', id => {
-    if (!room || seat < 0) return;
+    if (!room) return;
     const k = room.jb.q.findIndex(it => it.id === id);
-    if (k >= 0 && (room.jb.q[k].seat === seat || seat === 0)) { room.jb.q.splice(k, 1); pushJb(room); }
+    if (k >= 0 && (room.jb.q[k].tok === tk || seat === 0)) { room.jb.q.splice(k, 1); pushJb(room); }
   });
   sock.on('next', () => {
     if (!room || seat < 0 || !room.g || !room.g.result) return;
     if (room.over && swapOn(room) && Date.now() - room.specAt < 20000) return sock.emit('erro', 'Aguardando o espectador escolher com quem jogar…');
     room.swapped = false;
+    if (room.bet) {
+      const lack = room.seats.find(x => x && !x.bot && prof(x.token).coins < room.bet);
+      if (lack) return sock.emit('erro', lack.name + ' não tem moedas para essa aposta. Diminua a aposta.');
+    }
     if (room.over) { room.score = [0, 0]; room.over = false; room.starter = null; room.mult = 1; }
     deal(room); push(room); tick(room);
+  });
+  sock.on('peekreq', i => {   // espectador pede pra ver a mão de um jogador
+    i = +i; const r = room, p = r && r.seats[i];
+    if (!r || seat >= 0 || !p || p.bot) return;
+    const m = pkm(r, p.token); if (m.get(tk) === 'wait') return;
+    m.set(tk, 'wait'); push(r);
+  });
+  sock.on('peekans', ({ tok, ok } = {}) => {   // o jogador permite, nega ou revoga
+    if (!room || seat < 0 || !room.seats[seat]) return;
+    const m = pkm(room, room.seats[seat].token);
+    if (m.has(tok)) { m.set(tok, ok ? 'ok' : 'no'); push(room); }
   });
   sock.on('specpick', s => {   // espectador escolhe o parceiro; o parceiro dele sai da mesa e vai pra plateia
     s = +s; const r = room;

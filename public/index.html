@@ -566,6 +566,7 @@ body.d3 .pc svg{filter:drop-shadow(0 1px 0 #0005) drop-shadow(0 2px 0 #0005) dro
 body.d3 .pc.sel{transform:translateY(-14px) rotateX(-8deg) scale(1.08)}
 @media (prefers-reduced-motion:no-preference){body.d3 .pc{transition:transform .18s}body.d3 .pc.ok:hover{transform:translateY(-12px) rotateX(-10deg) scale(1.08)}}
 body.spec #iniciar,body.spec #passar,body.spec #ordenar,body.spec #hand,body.spec #tpanel,body.spec #optw,body.spec .mini,body.spec #forca{display:none!important}
+.ph svg{height:46px;width:auto;vertical-align:middle}#peekw .pr{margin:.25rem 0}
 </style>
   </head>
   <body>
@@ -1381,6 +1382,7 @@ body.spec #iniciar,body.spec #passar,body.spec #ordenar,body.spec #hand,body.spe
                   : "Vez de " + nm(S.turn) + ".");
         drawBoard();
         drawPick();
+        drawPeek();
         if (S.spec) $("msg").textContent = "👀 Você está assistindo" + (S.started && !S.result ? " · vez de " + nm(S.turn) : "") + " · plateia: " + S.specs.join(", ");
         const lastP =
           S.started &&
@@ -1463,6 +1465,34 @@ body.spec #iniciar,body.spec #passar,body.spec #ordenar,body.spec #hand,body.spe
       });
 
       /* ---------- escolher quem começa (com a rodada já aberta) ---------- */
+      function drawPeek() {
+        let w = $("peekw");
+        if (!w) { w = document.createElement("div"); w.id = "peekw"; w.className = "msg"; $("msg").before(w); }
+        w.innerHTML = "";
+        const row = (html) => { const d = document.createElement("div"); d.className = "pr"; d.innerHTML = html; w.append(d); return d; };
+        if (S.spec) {
+          if (!S.started) return;
+          S.seats.forEach((x, i) => {
+            if (!x) return;
+            const st = S.pk && S.pk[i], h = S.hands && S.hands[i];
+            if (st === "ok" && h) return row("<b>" + esc(x.name) + "</b> " + h.map((p) => '<span class="ph">' + handSvg(p[0], p[1]) + "</span>").join(""));
+            if (st === "wait") return row("👀 Aguardando " + esc(x.name) + " permitir…");
+            const d = row((st === "no" ? "🚫 " + esc(x.name) + " negou. " : "") + "");
+            const b = document.createElement("button");
+            b.textContent = "Pedir pra ver as peças de " + x.name;
+            b.onclick = () => sock.emit("peekreq", i);
+            d.append(b);
+          });
+          return;
+        }
+        (S.peekq || []).forEach((q) => {
+          const d = row(q.st === "wait" ? "👀 <b>" + esc(q.name) + "</b> quer ver suas peças " : q.st === "ok" ? "👀 <b>" + esc(q.name) + "</b> vê suas peças " : "");
+          if (q.st === "no") return d.remove();
+          const mk = (t, ok) => { const b = document.createElement("button"); b.textContent = t; b.onclick = () => sock.emit("peekans", { tok: q.tok, ok }); d.append(b, " "); };
+          if (q.st === "wait") { mk("Permitir", true); mk("Negar", false); } else mk("Revogar", false);
+        });
+      }
+
       function drawPick() {
         const p = S.pick,
           b = $("pickw");
@@ -1697,6 +1727,18 @@ body.spec #iniciar,body.spec #passar,body.spec #ordenar,body.spec #hand,body.spe
           $("ov").style.display = "none";
           sock.emit("next");
         };
+        if (!S.spec) {
+          const bd = document.createElement("div");
+          if (S.you === 0) {
+            bd.append("Aposta da próxima rodada: ");
+            const sel = document.createElement("select");
+            [0, 10, 25, 50, 100].forEach((n) => sel.add(new Option(n ? n + " 💰" : "sem aposta", n)));
+            sel.value = S.bet;
+            sel.onchange = () => sock.emit("opt", { bet: +sel.value });
+            bd.append(sel);
+          } else bd.textContent = "Aposta da próxima rodada: " + (S.bet ? S.bet + " 💰" : "sem aposta") + " (o dono da mesa pode mudar)";
+          $("ovc").insertBefore(bd, $("nx"));
+        }
         if (S.swap) {
           const d = document.createElement("div");
           if (S.swap.mine) {
