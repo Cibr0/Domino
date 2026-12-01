@@ -565,9 +565,11 @@ body.d3 .pc{transform-style:preserve-3d;transform:rotateX(14deg)}
 body.d3 .pc svg{filter:drop-shadow(0 1px 0 #0005) drop-shadow(0 2px 0 #0005) drop-shadow(0 3px 0 #0006) drop-shadow(0 8px 6px #0008)}
 body.d3 .pc.sel{transform:translateY(-14px) rotateX(-8deg) scale(1.08)}
 @media (prefers-reduced-motion:no-preference){body.d3 .pc{transition:transform .18s}body.d3 .pc.ok:hover{transform:translateY(-12px) rotateX(-10deg) scale(1.08)}}
-body.spec #iniciar,body.spec #passar,body.spec #ordenar,body.spec #hand,body.spec #tpanel,body.spec #optw,body.spec .mini,body.spec #forca{display:none!important}
+body.spec #iniciar,body.spec #passar,body.spec #ordenar,body.spec #tpanel,body.spec #optw,body.spec .mini,body.spec #forca{display:none!important}
 .ph svg{height:46px;width:auto;vertical-align:middle}#peekw .pr{margin:.25rem 0}
 .bets{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center}.chip{padding:0!important;background:none!important;border:0!important;line-height:0;cursor:pointer}.chip:disabled{opacity:.35;cursor:default}
+body.spec:not(.wpov) #hand{display:none!important}body.spec #hand{pointer-events:none}
+#optp{position:absolute;right:0;top:112%;z-index:60;display:flex;flex-direction:column;gap:6px;padding:.6rem;border-radius:10px;background:#1b1b1b;box-shadow:0 8px 24px #000a;min-width:170px}#optp[hidden]{display:none}
 </style>
   </head>
   <body>
@@ -1334,6 +1336,7 @@ body.spec #iniciar,body.spec #passar,body.spec #ordenar,body.spec #hand,body.spe
         $("entrada").style.display = "none";
         $("mesa").style.display = "grid";
         document.body.classList.toggle("spec", !!S.spec);
+        document.body.classList.toggle("wpov", !!S.povOf);
         const bb = $("betbox");
         if (!bb.contains(document.activeElement)) {   // não apaga o que a pessoa está digitando
           bb.innerHTML = "";
@@ -1389,7 +1392,7 @@ body.spec #iniciar,body.spec #passar,body.spec #ordenar,body.spec #hand,body.spe
         drawPick();
         drawPeek();
         drawBetw();
-        if (S.spec) $("msg").textContent = "👀 Você está assistindo" + (S.started && !S.result ? " · vez de " + nm(S.turn) : "") + " · plateia: " + S.specs.join(", ");
+        if (S.spec) $("msg").textContent = "👀 Você está assistindo" + (S.povOf ? " (visão de " + S.povOf + ")" : "") + (S.started && !S.result ? " · vez de " + nm(S.turn) : "") + " · plateia: " + S.specs.join(", ");
         const lastP =
           S.started &&
           !S.result &&
@@ -1506,21 +1509,22 @@ body.spec #iniciar,body.spec #passar,body.spec #ordenar,body.spec #hand,body.spe
         const row = (html) => { const d = document.createElement("div"); d.className = "pr"; d.innerHTML = html; w.append(d); return d; };
         if (S.spec) {
           if (!S.started) return;
+          const d = row("👁 Ver o jogo de: ");
           S.seats.forEach((x, i) => {
             if (!x) return;
-            const st = S.pk && S.pk[i], h = S.hands && S.hands[i];
-            if (st === "ok" && h) return row("<b>" + esc(x.name) + "</b> " + h.map((p) => '<span class="ph">' + handSvg(p[0], p[1]) + "</span>").join(""));
-            if (st === "wait") return row("👀 Aguardando " + esc(x.name) + " permitir…");
-            const d = row((st === "no" ? "🚫 " + esc(x.name) + " negou. " : "") + "");
+            const st = S.pk && S.pk[i], on = S.povOf === x.name && st === "ok";
             const b = document.createElement("button");
-            b.textContent = "Pedir pra ver as peças de " + x.name;
-            b.onclick = () => sock.emit("peekreq", i);
-            d.append(b);
+            b.textContent = on ? "✓ " + x.name : st === "wait" ? x.name + " (aguardando…)" : st === "no" ? x.name + " 🚫" : x.name;
+            b.disabled = on || st === "wait";
+            b.title = st === "ok" ? "Ver o jogo dele(a)" : "Pedir permissão para ver o jogo dele(a)";
+            b.onclick = () => sock.emit("povset", i);
+            d.append(b, " ");
           });
+          if (S.povOf) { const o = document.createElement("button"); o.textContent = "Voltar à mesa"; o.onclick = () => sock.emit("povoff"); d.append(o); }
           return;
         }
         (S.peekq || []).forEach((q) => {
-          const d = row(q.st === "wait" ? "👀 <b>" + esc(q.name) + "</b> quer ver suas peças " : q.st === "ok" ? "👀 <b>" + esc(q.name) + "</b> vê suas peças " : "");
+          const d = row(q.st === "wait" ? "👀 <b>" + esc(q.name) + "</b> quer ver o seu jogo " : q.st === "ok" ? "👀 <b>" + esc(q.name) + "</b> está vendo o seu jogo " : "");
           if (q.st === "no") return d.remove();
           const mk = (t, ok) => { const b = document.createElement("button"); b.textContent = t; b.onclick = () => sock.emit("peekans", { tok: q.tok, ok }); d.append(b, " "); };
           if (q.st === "wait") { mk("Permitir", true); mk("Negar", false); } else mk("Revogar", false);
@@ -2139,6 +2143,20 @@ body.spec #iniciar,body.spec #passar,body.spec #ordenar,body.spec #hand,body.spe
  const b=document.createElement('button');b.id='b3d';b.textContent='3D: '+(on?'ligado':'desligado');
  b.onclick=()=>{const v=document.body.classList.toggle('d3');localStorage.d3=v?'1':'0';b.textContent='3D: '+(v?'ligado':'desligado')};
  document.getElementById('ordenar').after(' ',b);
+})();
+</script>
+<script>
+(function () {   // botão ⚙️ Opções: reúne som, 3D e voltar ao menu
+  const bar = document.getElementById("voltar").parentElement;
+  bar.style.position = "relative";
+  const ob = document.createElement("button"), p = document.createElement("div");
+  ob.id = "optb"; ob.className = "sec"; ob.title = "Opções"; ob.textContent = "⚙️";
+  p.id = "optp"; p.hidden = true;
+  ["som", "b3d", "voltar"].forEach((id) => { const e = document.getElementById(id); if (e) p.append(e); });
+  ob.onclick = () => (p.hidden = !p.hidden);
+  document.addEventListener("click", (e) => { if (!p.hidden && !p.contains(e.target) && e.target !== ob) p.hidden = true; });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") p.hidden = true; });
+  bar.prepend(ob); bar.append(p);
 })();
 </script>
 </body>

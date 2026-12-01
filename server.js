@@ -322,9 +322,11 @@ function view(r, you) {
 // fim de partida com plateia: o 1º da fila escolhe com quem quer jogar (uma troca por partida)
 function swapOn(r) { return r.over && r.g && r.g.result && !r.swapped && r.specs.length > 0; }
 function specView(r, x) {
-  const v = view(r, 0); // espectador vê a mesa do assento 0, sem mão, sem jogadas e sem controles
-  const st = r.seats.map(p => p && (p.bot ? 'ok' : pkm(r, p.token).get(x.token) || null)); // só vê a mão de quem permitiu
-  return Object.assign(v, { pk: st, bme: false, hands: r.g ? r.g.hands.map((h, i) => st[i] === 'ok' ? h : null) : [], you: 0, spec: true, hand: [], legal: [], cand: {}, canPass: false, tprop: null, pw: undefined,
+  const st = r.seats.map(p => p && (p.bot ? 'ok' : pkm(r, p.token).get(x.token) || null));
+  const pov = x.pov != null && st[x.pov] === 'ok' ? x.pov : null;   // vê o jogo de UM jogador por vez, só com permissão
+  const v = view(r, pov == null ? 0 : pov);
+  return Object.assign(v, { pk: st, bme: false, you: pov == null ? 0 : pov, spec: true, povOf: pov == null ? null : r.seats[pov].name,
+    hand: pov == null ? [] : v.hand, legal: [], cand: {}, canPass: false, tprop: null, pw: undefined, peekq: [],
     pick: v.pick && { team: v.pick.team, canPick: false },
     swap: swapOn(r) ? { name: r.specs[0].name, mine: r.specs[0].token === x.token } : null });
 }
@@ -500,6 +502,15 @@ io.on('connection', sock => {
     room.seats.forEach(y => y && y.sid && io.to(y.sid).emit('erro', x.name + ' recusou a aposta. Valor atual: ' + (room.bet || 'sem aposta') + '.'));
     push(room);
   });
+  const spx = () => room && seat < 0 && room.specs.find(y => y.sid === sock.id);
+  sock.on('povset', i => {   // espectador escolhe de quem ver o jogo (pede permissão se ainda não tiver)
+    i = +i; const x = spx(), p = x && room.seats[i];
+    if (!p) return;
+    const st = p.bot ? 'ok' : pkm(room, p.token).get(tk);
+    if (st === 'ok') { x.pov = i; x.want = null; push(room); }
+    else if (!p.bot && st !== 'wait') { pkm(room, p.token).set(tk, 'wait'); x.want = i; push(room); }
+  });
+  sock.on('povoff', () => { const x = spx(); if (x) { x.pov = null; x.want = null; push(room); } });
   sock.on('peekreq', i => {   // espectador pede pra ver a mão de um jogador
     i = +i; const r = room, p = r && r.seats[i];
     if (!r || seat >= 0 || !p || p.bot) return;
@@ -509,7 +520,12 @@ io.on('connection', sock => {
   sock.on('peekans', ({ tok, ok } = {}) => {   // o jogador permite, nega ou revoga
     if (!room || seat < 0 || !room.seats[seat]) return;
     const m = pkm(room, room.seats[seat].token);
-    if (m.has(tok)) { m.set(tok, ok ? 'ok' : 'no'); push(room); }
+    if (m.has(tok)) {
+      m.set(tok, ok ? 'ok' : 'no');
+      const sp = room.specs.find(y => y.token === tok);   // se ele tinha pedido este jogador, passa a ver o jogo dele
+      if (sp && ok && sp.want === seat) { sp.pov = seat; sp.want = null; }
+      push(room);
+    }
   });
   sock.on('specpick', s => {   // espectador escolhe o parceiro; o parceiro dele sai da mesa e vai pra plateia
     s = +s; const r = room;
