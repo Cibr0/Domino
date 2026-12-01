@@ -39,11 +39,14 @@ const prof = t => {
 const BETS = [0, 10, 25, 50, 100], FXIDS = ['fogo', 'gelo', 'neon', 'ouro'];
 const MESAS = [['azul', 'Azul', '#1f3f6b', '#14294a'], ['vinho', 'Vinho', '#6b1f2f', '#4a1420'], ['roxo', 'Roxo', '#4a2a6b', '#31194a'], ['preto', 'Preta', '#2a2a2a', '#141414'], ['cafe', 'Café', '#8a4b12', '#5e3009'], ['rosa', 'Rosa', '#8a2f62', '#5e1d41']];
 const PECAS = [['preta', 'Preta', '#2b2b2b', '#f3ead3', '#000'], ['azul', 'Azul', '#cfe3ff', '#12305a', '#2b5a9a'], ['rosa', 'Rosa', '#ffd3e6', '#6a1040', '#b03070'], ['verde', 'Verde', '#d3f2d6', '#124a1c', '#2e8a3f'], ['ouro', 'Dourada', '#f4d57a', '#4a3300', '#9a7410']];
+// ---- economia (ajuste os números aqui) ----
+const FXPRECO = { fogo: 600, gelo: 1000, neon: 1800, ouro: 4500 };   // escada: cada efeito melhor e mais caro
+const maxBet = r => { const c = r.seats.filter(x => x && !x.bot).map(x => prof(x.token).coins); return c.length ? Math.min(...c) : 0; };
 const SHOP = [
-  { id: 'forca', nome: 'Bater com força', preco: 1000, desc: 'Libera o botão 💥 na última peça (já vem com o efeito padrão).' },
-  ...[['fogo', 'Fogo', '🔥'], ['gelo', 'Gelo', '❄️'], ['neon', 'Neon', '⚡'], ['ouro', 'Ouro', '👑']].map(([k, n, ico]) => ({ id: 'fx:' + k, slot: 'fx', nome: n, ico, preco: 1500, req: 'forca', desc: 'Efeito do bater com força.' })),
-  ...MESAS.map(([k, n, a, b]) => ({ id: 'mesa:' + k, slot: 'mesa', nome: 'Mesa ' + n, preco: 500, val: [a, b], desc: 'Só você vê.' })),
-  ...PECAS.map(([k, n, f, p, st]) => ({ id: 'peca:' + k, slot: 'peca', nome: 'Peças ' + n, preco: 700, val: { f, p, s: st }, desc: 'Só você vê.' }))
+  { id: 'forca', nome: 'Bater com força', preco: 500, desc: 'Libera o botão 💥 na última peça (já vem com o efeito padrão).' },
+  ...[['fogo', 'Fogo', '🔥'], ['gelo', 'Gelo', '❄️'], ['neon', 'Neon', '⚡'], ['ouro', 'Ouro', '👑']].map(([k, n, ico]) => ({ id: 'fx:' + k, slot: 'fx', nome: n, ico, preco: FXPRECO[k], req: 'forca', desc: 'Efeito do bater com força.' })),
+  ...MESAS.map(([k, n, a, b]) => ({ id: 'mesa:' + k, slot: 'mesa', nome: 'Mesa ' + n, preco: 250, val: [a, b], desc: 'Só você vê.' })),
+  ...PECAS.map(([k, n, f, p, st]) => ({ id: 'peca:' + k, slot: 'peca', nome: 'Peças ' + n, preco: 400, val: { f, p, s: st }, desc: 'Só você vê.' }))
 ];
 const sendProf = x => x && x.sid && io.to(x.sid).emit('profile', prof(x.token));
 const WINS = [2, 3, 4, 5, 6, 8, 10]; // pontuações que o dono da mesa pode escolher
@@ -160,7 +163,7 @@ function finish(r, seat, base, kind, at, fx) {
     winnerTeam: !r.over ? null : (kind === 'cruzada' && r.c6) ? team(seat) : (r.score[0] >= r.score[1] ? 0 : 1)
   };
   if (seat !== null && r.bet) {   // a aposta vale a cada rodada com vencedor (empate não mexe nas moedas)   
-    r.seats.forEach((x, i) => { if (!x || x.bot) return; const p = prof(x.token); p.coins = Math.max(0, p.coins + (team(i) === team(seat) ? r.bet : -r.bet)); if (p.coins <= 0) p.coins = 100; });
+    r.seats.forEach((x, i) => { if (!x || x.bot) return; const p = prof(x.token); p.coins = Math.max(0, p.coins + (team(i) === team(seat) ? r.bet : -r.bet)); if (p.coins <= 0) p.coins = 50; });
     saveP(); r.seats.forEach(sendProf);
   }
 }
@@ -311,7 +314,7 @@ function view(r, you) {
     pick: waiting(r) ? { team: g.pick.team, canPick: team(you) === g.pick.team } : null,
     peekq: you >= 0 && r.seats[you] ? [...pkm(r, r.seats[you].token)].map(([tok, st]) => { const sp = r.specs.find(y => y.token === tok); return sp && { tok, name: sp.name, st }; }).filter(Boolean) : [],
     specs: r.specs.map(x => x.name), swap: swapOn(r) ? { name: r.specs[0].name, mine: false } : null,
-    mustSix: g ? g.mustSix : false, bet: r.bet, priv: r.priv, pw: you === 0 ? r.pw : undefined
+    mustSix: g ? g.mustSix : false, bet: r.bet, maxBet: maxBet(r), priv: r.priv, pw: you === 0 ? r.pw : undefined
   };
 }
 // fim de partida com plateia: o 1º da fila escolhe com quem quer jogar (uma troca por partida)
@@ -384,7 +387,7 @@ io.on('connection', sock => {
     const idle = !room.g, between = !room.g || !!room.g.result;   // c6 e pontuação: só antes de começar; aposta: entre rodadas
     if (idle && 'c6' in v) room.c6 = !!v.c6;
     if (idle && WINS.includes(+v.win)) room.win = +v.win;
-    if (between && BETS.includes(+v.bet)) room.bet = +v.bet;
+    if (between && Number.isInteger(+v.bet) && +v.bet >= 0 && +v.bet <= maxBet(room)) room.bet = +v.bet;   // qualquer valor até o menor saldo da mesa
     push(room);
   });
   // o dono da mesa só pode colocar bot em lugar vazio, antes de começar
