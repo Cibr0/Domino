@@ -42,6 +42,8 @@ const PECAS = [['preta', 'Preta', '#2b2b2b', '#f3ead3', '#000'], ['azul', 'Azul'
 // ---- economia (ajuste os números aqui) ----
 const FXPRECO = { fogo: 600, gelo: 1000, neon: 1800, ouro: 4500 };   // escada: cada efeito melhor e mais caro
 const maxBet = r => { const c = r.seats.filter(x => x && !x.bot).map(x => prof(x.token).coins); return c.length ? Math.min(...c) : 0; };
+// quem ainda não aceitou a aposta atual (bots não votam; sem aposta ninguém precisa aceitar)
+const betNeed = r => r.bet > 0 ? r.seats.filter(x => x && !x.bot && (r.bok.get(x.token) || 0) < r.bet) : [];
 const SHOP = [
   { id: 'forca', nome: 'Bater com força', preco: 500, desc: 'Libera o botão 💥 na última peça (já vem com o efeito padrão).' },
   ...[['fogo', 'Fogo', '🔥'], ['gelo', 'Gelo', '❄️'], ['neon', 'Neon', '⚡'], ['ouro', 'Ouro', '👑']].map(([k, n, ico]) => ({ id: 'fx:' + k, slot: 'fx', nome: n, ico, preco: FXPRECO[k], req: 'forca', desc: 'Efeito do bater com força.' })),
@@ -68,7 +70,7 @@ function newRoom() {
     c6: false,                  // opção: cruzada vale 6 e fecha o jogo
     win: 6, bet: 0, priv: false, pw: '', // aposta por jogador; sala privada com senha
     round: 0,
-    specs: [], specAt: 0, swapped: false, peeks: new Map(), // plateia: { name, token, sid }
+    specs: [], specAt: 0, swapped: false, peeks: new Map(), bok: new Map(), // bok: token -> maior aposta que o jogador aceitou // plateia: { name, token, sid }
     timer: null, pickTeam: null,
     jb: { now: null, q: [], t0: 0, n: 0 }, // jukebox: música tocando, fila, quando começou, contador de ids
     tchain: Promise.resolve(), jbt: null
@@ -314,7 +316,7 @@ function view(r, you) {
     pick: waiting(r) ? { team: g.pick.team, canPick: team(you) === g.pick.team } : null,
     peekq: you >= 0 && r.seats[you] ? [...pkm(r, r.seats[you].token)].map(([tok, st]) => { const sp = r.specs.find(y => y.token === tok); return sp && { tok, name: sp.name, st }; }).filter(Boolean) : [],
     specs: r.specs.map(x => x.name), swap: swapOn(r) ? { name: r.specs[0].name, mine: false } : null,
-    mustSix: g ? g.mustSix : false, bet: r.bet, maxBet: maxBet(r), priv: r.priv, pw: you === 0 ? r.pw : undefined
+    mustSix: g ? g.mustSix : false, bet: r.bet, maxBet: maxBet(r), bneed: betNeed(r).map(x => x.name), bme: you >= 0 && !!r.seats[you] && betNeed(r).includes(r.seats[you]), priv: r.priv, pw: you === 0 ? r.pw : undefined
   };
 }
 // fim de partida com plateia: o 1º da fila escolhe com quem quer jogar (uma troca por partida)
@@ -322,7 +324,7 @@ function swapOn(r) { return r.over && r.g && r.g.result && !r.swapped && r.specs
 function specView(r, x) {
   const v = view(r, 0); // espectador vê a mesa do assento 0, sem mão, sem jogadas e sem controles
   const st = r.seats.map(p => p && (p.bot ? 'ok' : pkm(r, p.token).get(x.token) || null)); // só vê a mão de quem permitiu
-  return Object.assign(v, { pk: st, hands: r.g ? r.g.hands.map((h, i) => st[i] === 'ok' ? h : null) : [], you: 0, spec: true, hand: [], legal: [], cand: {}, canPass: false, tprop: null, pw: undefined,
+  return Object.assign(v, { pk: st, bme: false, hands: r.g ? r.g.hands.map((h, i) => st[i] === 'ok' ? h : null) : [], you: 0, spec: true, hand: [], legal: [], cand: {}, canPass: false, tprop: null, pw: undefined,
     pick: v.pick && { team: v.pick.team, canPick: false },
     swap: swapOn(r) ? { name: r.specs[0].name, mine: r.specs[0].token === x.token } : null });
 }
@@ -387,7 +389,11 @@ io.on('connection', sock => {
     const idle = !room.g, between = !room.g || !!room.g.result;   // c6 e pontuação: só antes de começar; aposta: entre rodadas
     if (idle && 'c6' in v) room.c6 = !!v.c6;
     if (idle && WINS.includes(+v.win)) room.win = +v.win;
-    if (between && Number.isInteger(+v.bet) && +v.bet >= 0 && +v.bet <= maxBet(room)) room.bet = +v.bet;   // qualquer valor até o menor saldo da mesa
+    if (between && Number.isInteger(+v.bet) && +v.bet >= 0 && +v.bet <= maxBet(room)) {   // qualquer valor até o menor saldo; os outros precisam aceitar
+      room.bet = +v.bet;
+      const ot = room.seats[0].token;
+      if (room.bet > 0) room.bok.set(ot, Math.max(room.bok.get(ot) || 0, room.bet));
+    }
     push(room);
   });
   // o dono da mesa só pode colocar bot em lugar vazio, antes de começar
@@ -406,6 +412,8 @@ io.on('connection', sock => {
   });
   sock.on('start', () => { if (room && seat === 0 && room.seats.every(Boolean) && !room.g) {
     if (room.bet) {
+      const need = betNeed(room);
+      if (need.length) return sock.emit('erro', 'Aguardando ' + need.map(x => x.name).join(', ') + ' aceitar a aposta de ' + room.bet + ' 💰.');
       if (room.seats.some(x => x.bot)) return sock.emit('erro', 'Aposta só vale em mesa sem bots.');
       const lack = room.seats.find(x => prof(x.token).coins < room.bet);
       if (lack) return sock.emit('erro', lack.name + ' não tem moedas para essa aposta.');
@@ -472,11 +480,25 @@ io.on('connection', sock => {
     if (room.over && swapOn(room) && Date.now() - room.specAt < 20000) return sock.emit('erro', 'Aguardando o espectador escolher com quem jogar…');
     room.swapped = false;
     if (room.bet) {
+      const need = betNeed(room);
+      if (need.length) return sock.emit('erro', 'Aguardando ' + need.map(x => x.name).join(', ') + ' aceitar a aposta de ' + room.bet + ' 💰.');
       const lack = room.seats.find(x => x && !x.bot && prof(x.token).coins < room.bet);
       if (lack) return sock.emit('erro', lack.name + ' não tem moedas para essa aposta. Diminua a aposta.');
     }
     if (room.over) { room.score = [0, 0]; room.over = false; room.starter = null; room.mult = 1; }
     deal(room); push(room); tick(room);
+  });
+  sock.on('bok', () => {   // aceita a aposta atual (vale até esse valor)
+    const x = room && seat >= 0 && room.seats[seat];
+    if (!x || x.bot) return;
+    room.bok.set(x.token, Math.max(room.bok.get(x.token) || 0, room.bet)); push(room);
+  });
+  sock.on('bno', () => {   // recusa: a aposta volta ao maior valor que todos já aceitaram
+    const x = room && seat > 0 && room.seats[seat];
+    if (!x || !betNeed(room).includes(x)) return;
+    room.bet = Math.min(room.bet, ...room.seats.filter(y => y && !y.bot).map(y => room.bok.get(y.token) || 0));
+    room.seats.forEach(y => y && y.sid && io.to(y.sid).emit('erro', x.name + ' recusou a aposta. Valor atual: ' + (room.bet || 'sem aposta') + '.'));
+    push(room);
   });
   sock.on('peekreq', i => {   // espectador pede pra ver a mão de um jogador
     i = +i; const r = room, p = r && r.seats[i];

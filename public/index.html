@@ -1335,9 +1335,11 @@ body.spec #iniciar,body.spec #passar,body.spec #ordenar,body.spec #hand,body.spe
         $("mesa").style.display = "grid";
         document.body.classList.toggle("spec", !!S.spec);
         const bb = $("betbox");
-        bb.innerHTML = "";
-        if (S.you === 0 && !S.spec) betUI(bb);
-        else bb.textContent = S.bet ? S.bet + " 💰" : "sem aposta";
+        if (!bb.contains(document.activeElement)) {   // não apaga o que a pessoa está digitando
+          bb.innerHTML = "";
+          if (S.you === 0 && !S.spec) betUI(bb);
+          else bb.textContent = S.bet ? S.bet + " 💰" : "sem aposta";
+        }
         [me, (me + 1) % 4, (me + 2) % 4, (me + 3) % 4].forEach((s, k) =>
           pill(k, s),
         );
@@ -1386,6 +1388,7 @@ body.spec #iniciar,body.spec #passar,body.spec #ordenar,body.spec #hand,body.spe
         drawBoard();
         drawPick();
         drawPeek();
+        drawBetw();
         if (S.spec) $("msg").textContent = "👀 Você está assistindo" + (S.started && !S.result ? " · vez de " + nm(S.turn) : "") + " · plateia: " + S.specs.join(", ");
         const lastP =
           S.started &&
@@ -1468,31 +1471,32 @@ body.spec #iniciar,body.spec #passar,body.spec #ordenar,body.spec #hand,body.spe
       });
 
       /* ---------- escolher quem começa (com a rodada já aberta) ---------- */
-      const CHIPS = [[5, "#d33"], [25, "#2a5bd7"], [100, "#1f8a3f"], [500, "#222"], [5000, "#6a2c91"]];
-      const chipSvg = (v, c) =>
-        `<svg width="46" height="46" viewBox="0 0 46 46"><circle cx="23" cy="23" r="21" fill="${c}" stroke="#fff" stroke-width="2"/><circle cx="23" cy="23" r="15" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="5 4"/><circle cx="23" cy="23" r="11.5" fill="#fff"/><text x="23" y="27" text-anchor="middle" font-size="${v > 999 ? 9 : 11}" font-weight="700" fill="#1b1b1b" font-family="system-ui,sans-serif">${v}</text></svg>`;
-      function betUI(box) {   // fichas somam ao clicar; All-in = menor saldo da mesa
+      function betUI(box) {   // digitar o valor ou All-in (menor saldo da mesa); subir a aposta pede aceite dos outros
         const max = S.maxBet || 0,
           set = (v) => sock.emit("opt", { bet: Math.max(0, Math.min(max, Math.floor(+v) || 0)) });
-        const wrap = document.createElement("span");
-        wrap.className = "bets";
-        CHIPS.forEach(([v, c]) => {
-          const b = document.createElement("button");
-          b.className = "chip";
-          b.innerHTML = chipSvg(v, c);
-          b.title = "+" + v;
-          b.disabled = S.bet + v > max;
-          b.onclick = () => set(S.bet + v);
-          wrap.append(b);
-        });
-        const mk = (t, f) => { const b = document.createElement("button"); b.textContent = t; b.onclick = f; return b; };
         const inp = document.createElement("input");
-        inp.type = "number"; inp.min = 0; inp.max = max; inp.placeholder = "valor"; inp.style.width = "5.5rem";
+        inp.type = "number"; inp.min = 0; inp.max = max; inp.placeholder = S.bet + " (máx. " + max + ")"; inp.style.width = "8rem";
         inp.onkeydown = (e) => { if (e.key === "Enter") set(inp.value); };
-        const tot = document.createElement("b");
-        tot.textContent = " " + S.bet + " 💰 (máx. " + max + ") ";
-        wrap.append(tot, mk("Limpar", () => set(0)), " ", mk("All-in", () => set(max)), " ", inp, mk("OK", () => set(inp.value)));
-        box.append(wrap);
+        const mk = (t, f) => { const b = document.createElement("button"); b.textContent = t; b.onclick = f; return b; };
+        box.append(inp, " ", mk("Propor", () => set(inp.value)), " ", mk("All-in", () => set(max)));
+      }
+      function betAccept(box) {   // aceitar/recusar a aposta; só aparece quando há algo pendente
+        if (S.spec || !S.bneed || !S.bneed.length) return;
+        const d = document.createElement("div");
+        d.className = "pr";
+        if (S.bme) {
+          d.append(`💰 Aposta de ${S.bet} por rodada: cada vencedor ganha ${S.bet}, cada perdedor perde ${S.bet}. `);
+          const mk = (t, ev) => { const b = document.createElement("button"); b.textContent = t; b.onclick = () => sock.emit(ev); return b; };
+          d.append(mk("Aceitar", "bok"), " ", mk("Recusar", "bno"));
+        } else d.textContent = "⏳ Aguardando " + S.bneed.join(", ") + " aceitar a aposta de " + S.bet + " 💰";
+        box.append(d);
+      }
+      function drawBetw() {
+        let w = $("betw");
+        if (!w) { w = document.createElement("div"); w.id = "betw"; w.className = "msg"; $("msg").before(w); }
+        w.innerHTML = "";
+        $("placar").title = "Aposta: cada vencedor ganha o valor e cada perdedor perde o valor. Para subir a aposta, todos precisam aceitar.";
+        if (!S.started) betAccept(w);
       }
 
       function drawPeek() {
@@ -1763,7 +1767,9 @@ body.spec #iniciar,body.spec #passar,body.spec #ordenar,body.spec #hand,body.spe
             bd.append("Aposta da próxima rodada: ");
             betUI(bd);
           } else bd.textContent = "Aposta da próxima rodada: " + (S.bet ? S.bet + " 💰" : "sem aposta") + " (o dono da mesa pode mudar)";
+          betAccept(bd);
           $("ovc").insertBefore(bd, $("nx"));
+          $("nx").disabled = !!(S.bneed && S.bneed.length);
         }
         if (S.swap) {
           const d = document.createElement("div");
