@@ -412,6 +412,17 @@ io.on('connection', sock => {
     if (!room.tlock[team(i)]) room.tprop[team(i)] = null;
     push(room);
   });
+  // o dono pode expulsar outro jogador (ex.: quem ficou offline). Antes de começar a vaga fica livre;
+  // no meio da partida um bot assume as peças dele para o jogo continuar.
+  sock.on('kick', i => {
+    i = +i;
+    if (!room || seat !== 0 || !(i > 0 && i < 4) || !room.seats[i] || room.seats[i].bot) return;
+    const r = room, x = r.seats[i];
+    if (x.sid) { const a = reg.get(x.sid); if (a) a(-1); io.to(x.sid).emit('kicked'); }
+    if (!r.g) { r.seats[i] = null; if (!r.tlock[team(i)]) r.tprop[team(i)] = null; }
+    else r.seats[i] = { name: ('Bot ' + x.name).slice(0, 16), token: 'bot-' + i, sid: null, bot: true };
+    push(r); tick(r);
+  });
   sock.on('start', () => { if (room && seat === 0 && room.seats.every(Boolean) && !room.g) {
     if (room.bet) {
       const need = betNeed(room);

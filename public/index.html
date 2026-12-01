@@ -986,6 +986,10 @@ input#nome{width:100%;background:#0a1f1699;color:var(--marfim);border:0;border-b
       }
       $("criar").onclick = () =>
         sock.emit("join", { code, name: nome(), token, pw: pwTry });
+      sock.on("kicked", () => {
+        alert("O anfitrião tirou você da sala.");
+        location.href = "/";
+      });
       sock.on("created", (c) => history.replaceState(0, "", "/sala/" + c));
       sock.on("erro", (e) => {
         $("erro").textContent = e;
@@ -1346,6 +1350,18 @@ input#nome{width:100%;background:#0a1f1699;color:var(--marfim);border:0;border-b
           nm +
           (k === 2 ? " (parceiro)" : k === 0 && !S.spec ? " (você)" : "") +
           (S.started ? " · " + S.counts[s] + " peças" : "");
+        // o dono pode expulsar outro jogador (útil quando ele ficou offline)
+        if (S.you === 0 && !S.spec && x && !x.bot && s !== 0) {
+          const kb = document.createElement("button");
+          kb.className = "mini";
+          kb.textContent = "Expulsar";
+          kb.title = "Tirar da sala";
+          kb.onclick = () => {
+            if (confirm("Expulsar " + x.name + "?" + (S.started ? " Um bot assume as peças dele." : "")))
+              sock.emit("kick", s);
+          };
+          e.append(kb);
+        }
         // só o dono da mesa, antes de começar, e só em lugar vazio (ou para tirar um bot)
         if (!S.started && S.you === 0) {
           const b = document.createElement("button");
