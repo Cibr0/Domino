@@ -652,6 +652,11 @@ input#nome{width:100%;background:#0a1f1699;color:var(--marfim);border:0;border-b
             ><input type="checkbox" id="c6" /> Cruzada vale 6 e fecha o
             jogo</label
           >
+          &nbsp;
+          <label
+            ><input type="checkbox" id="prep" /> Voltar à preparação ao fim de
+            cada partida</label
+          >
         </div>
         <div style="text-align: center">
           <span class="pl" id="p0"></span> <button id="passar">Tocar</button>
@@ -1010,10 +1015,12 @@ input#nome{width:100%;background:#0a1f1699;color:var(--marfim);border:0;border-b
       };
       $("iniciar").onclick = () => sock.emit("start");
       $("passar").onclick = () => sock.emit("pass");
+      $("prep").onchange =
       $("c6").onchange =
         $("win").onchange =
           () =>
             sock.emit("opt", {
+              prep: $("prep").checked,
               c6: $("c6").checked,
               win: +$("win").value,
               bet: S ? S.bet : 0,
@@ -1362,8 +1369,8 @@ input#nome{width:100%;background:#0a1f1699;color:var(--marfim);border:0;border-b
           };
           e.append(kb);
         }
-        // só o dono da mesa, antes de começar, e só em lugar vazio (ou para tirar um bot)
-        if (!S.started && S.you === 0) {
+        // só o dono da mesa, a qualquer momento: pôr bot em vaga vazia ou tirar um bot
+        if (S.you === 0 && !S.spec) {
           const b = document.createElement("button");
           b.className = "mini";
           if (!x) {
@@ -1409,8 +1416,9 @@ input#nome{width:100%;background:#0a1f1699;color:var(--marfim);border:0;border-b
         const full = S.seats.every(Boolean);
         $("optw").style.display = S.started ? "none" : "";
         $("c6").checked = S.c6;
+        $("prep").checked = S.prep;
         $("win").value = S.win;
-        $("c6").disabled = $("win").disabled = me !== 0;
+        $("c6").disabled = $("win").disabled = $("prep").disabled = me !== 0;
         $("iniciar").style.display = !S.started && me === 0 ? "" : "none";
         $("iniciar").disabled = !full;
         $("ordenar").style.display = $("passar").style.display = S.started
@@ -1441,7 +1449,10 @@ input#nome{width:100%;background:#0a1f1699;color:var(--marfim);border:0;border-b
                       : selKey
                         ? "Escolha onde colocar: clique numa posição tracejada na mesa."
                         : "Sua vez: clique numa peça para escolher onde colocá-la (ou arraste)."
-                  : "Vez de " + nm(S.turn) + ".");
+                  : S.seats[S.turn]
+                    ? "Vez de " + nm(S.turn) + "."
+                    : "Vaga livre na vez: espere alguém entrar" +
+                      (me === 0 ? " ou coloque um bot (as peças da vaga continuam as mesmas)." : "."));
         drawBoard();
         drawPick();
         drawPeek();
@@ -1813,7 +1824,7 @@ input#nome{width:100%;background:#0a1f1699;color:var(--marfim);border:0;border-b
         }
         $("ovc").innerHTML =
           banner +
-          `<div class="hd">${head}</div><div>${sub}</div>${apo}${sc}<div class="hs">${hands}</div>${nxt}<button id="nx"${dis}>${S.over ? "Nova partida" : "Próxima rodada"}</button>`;
+          `<div class="hd">${head}</div><div>${sub}</div>${apo}${sc}<div class="hs">${hands}</div>${nxt}<button id="nx"${dis}>${S.over ? (S.prep ? "Voltar à preparação" : "Nova partida") : "Próxima rodada"}</button>`;
         $("ov").style.display = "grid";
         $("nx").onclick = () => {
           $("ov").style.display = "none";

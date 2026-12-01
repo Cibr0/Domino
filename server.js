@@ -69,6 +69,8 @@ function newRoom() {
     mult: 1,                    // multiplicador da próxima rodada (dobra a cada empate)
     c6: false,                  // opção: cruzada vale 6 e fecha o jogo
     win: 6, bet: 0, priv: false, pw: '', // aposta por jogador; sala privada com senha
+    prep: true,                 // opção: ao fim de uma partida, volta à preparação (como ao entrar na sala)
+    botName: {},                // nome do bot que saiu de cada vaga (para voltar com o mesmo nome)
     round: 0,
     specs: [], specAt: 0, swapped: false, peeks: new Map(), bok: new Map(), // bok: token -> maior aposta que o jogador aceitou // plateia: { name, token, sid }
     timer: null, pickTeam: null,
@@ -168,6 +170,13 @@ function finish(r, seat, base, kind, at, fx) {
     r.seats.forEach((x, i) => { if (!x || x.bot) return; const p = prof(x.token); p.coins = Math.max(0, p.coins + (team(i) === team(seat) ? r.bet : -r.bet)); if (p.coins <= 0) p.coins = 50; });
     saveP(); r.seats.forEach(sendProf);
   }
+}
+
+// volta à tela de preparação (mesa vazia de jogo, como ao entrar na sala pela primeira vez)
+function backToLobby(r) {
+  clearTimeout(r.timer); r.timer = null;
+  r.g = null; r.score = [0, 0]; r.over = false; r.starter = null; r.mult = 1;
+  r.round = 0; r.pickTeam = null; r.swapped = false; r.specAt = 0;
 }
 
 // jogadores humanos conectados de uma dupla (assentos t e t+2)
@@ -305,7 +314,7 @@ function view(r, you) {
     seats: r.seats.map(x => x && { name: x.name, on: !!x.sid || !!x.bot, bot: !!x.bot }),
     score: r.score, over: r.over, c6: r.c6, win: r.win, mult: g ? g.mult : r.mult,
     tprop: r.tprop[team(you)], tlock: r.tlock,
-    started: !!g, board: g ? g.board : [], pos: g ? g.pos : [], by: g ? g.by : [],
+    prep: r.prep, started: !!g, board: g ? g.board : [], pos: g ? g.pos : [], by: g ? g.by : [],
     round: r.round, seq: g ? g.seq : 0, last: g ? g.last : null,
     turn: g ? g.turn : null, hand: g ? g.hands[you] : [],
     counts: g ? g.hands.map(h => h.length) : [],
@@ -389,6 +398,7 @@ io.on('connection', sock => {
   sock.on('opt', v => {
     if (!room || seat !== 0 || !v) return;
     const idle = !room.g, between = !room.g || !!room.g.result;   // c6 e pontuação: só antes de começar; aposta: entre rodadas
+    if ('prep' in v) room.prep = !!v.prep;
     if (idle && 'c6' in v) room.c6 = !!v.c6;
     if (idle && WINS.includes(+v.win)) room.win = +v.win;
     if (between && Number.isInteger(+v.bet) && +v.bet >= 0 && +v.bet <= maxBet(room)) {   // qualquer valor até o menor saldo; os outros precisam aceitar
@@ -398,16 +408,19 @@ io.on('connection', sock => {
     }
     push(room);
   });
-  // o dono da mesa só pode colocar bot em lugar vazio, antes de começar
+  // o dono põe bot em lugar vazio a qualquer momento. Se a vaga ficou vazia no meio da partida,
+  // as peças continuam guardadas em g.hands[i]: o bot (ou quem entrar) assume exatamente o mesmo jogo.
   sock.on('addbot', i => {
     i = +i;
-    if (!room || seat !== 0 || room.g || !(i >= 0 && i < 4) || room.seats[i]) return;
-    room.seats[i] = { name: 'Bot ' + (i + 1), token: 'bot-' + i, sid: null, bot: true };
-    push(room);
+    if (!room || seat !== 0 || !(i >= 0 && i < 4) || room.seats[i]) return;
+    room.seats[i] = { name: room.botName[i] || 'Bot ' + (i + 1), token: 'bot-' + i, sid: null, bot: true };
+    push(room); tick(room);
   });
+  // o dono tira bot a qualquer momento (inclusive no meio da partida; a mão dele fica guardada na vaga)
   sock.on('rmbot', i => {
     i = +i;
-    if (!room || seat !== 0 || room.g || !(i >= 0 && i < 4) || !room.seats[i] || !room.seats[i].bot) return;
+    if (!room || seat !== 0 || !(i >= 0 && i < 4) || !room.seats[i] || !room.seats[i].bot) return;
+    room.botName[i] = room.seats[i].name;
     room.seats[i] = null;
     if (!room.tlock[team(i)]) room.tprop[team(i)] = null;
     push(room);
@@ -491,6 +504,8 @@ io.on('connection', sock => {
   sock.on('next', () => {
     if (!room || seat < 0 || !room.g || !room.g.result) return;
     if (room.over && swapOn(room) && Date.now() - room.specAt < 20000) return sock.emit('erro', 'Aguardando o espectador escolher com quem jogar…');
+    if (room.over && room.prep) { backToLobby(room); return push(room); }   // fim de partida: volta à preparação
+    if (!room.seats.every(Boolean)) return sock.emit('erro', 'Tem vaga livre na mesa: coloque um bot ou espere alguém entrar.');
     room.swapped = false;
     if (room.bet) {
       const need = betNeed(room);
