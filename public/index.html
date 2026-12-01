@@ -570,20 +570,34 @@ body.spec #iniciar,body.spec #passar,body.spec #ordenar,body.spec #tpanel,body.s
 .bets{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center}.chip{padding:0!important;background:none!important;border:0!important;line-height:0;cursor:pointer}.chip:disabled{opacity:.35;cursor:default}
 body.spec:not(.wpov) #hand{display:none!important}body.spec #hand{pointer-events:none}
 #optp{position:absolute;right:0;top:112%;z-index:60;display:flex;flex-direction:column;gap:6px;padding:.6rem;border-radius:10px;background:#1b1b1b;box-shadow:0 8px 24px #000a;min-width:170px}#optp[hidden]{display:none}
+[hidden]{display:none!important}
+#entrada{max-width:620px}#entrada h1{text-align:center;font-size:clamp(2.6rem,11vw,5rem);color:#fff;letter-spacing:.08em;font-weight:900;text-shadow:0 0 0 #fff,3px 3px 0 #0006;margin:0 0 .6rem}
+.mb{background:#000;color:#fff;border:5px solid #8b8b8b;border-radius:14px;box-shadow:inset 0 0 0 2px #000,inset 0 0 0 4px #555;padding:.8rem 1rem;font-size:1.4rem;text-align:center;cursor:pointer;width:100%}.mb:hover{border-color:#fff}
+.mb.sm{width:auto;font-size:1.1rem;padding:.35rem 1.2rem;border-width:3px;border-radius:10px}input.mb{font-size:1.6rem;border-color:#fff;box-shadow:inset 0 0 0 3px #000,inset 0 0 0 5px #fff}
+#s1{padding:0 12%}#s2{display:grid;gap:1.4rem;margin-top:.6rem}
+.row{display:grid;grid-template-columns:96px 1fr;gap:1.2rem;align-items:center}
+.ic{width:96px;height:96px;border-radius:50%;border:4px solid #fff;background:radial-gradient(circle at 50% 35%,#2b4d7a,#0a1630);display:grid;place-items:center;font-size:2.8rem;font-style:normal}
+.lb{font-size:1.9rem;font-weight:900;color:#fff;letter-spacing:.06em;border-bottom:3px solid #fff;padding-bottom:2px;margin-bottom:.5rem}
+#back{position:fixed;left:14px;top:14px;width:auto;font-size:1rem;padding:.3rem 1rem;border-width:3px;border-radius:10px;z-index:5}
+#moedas{position:fixed;right:14px;top:14px;z-index:5}
+.tabs.sw2{margin-bottom:.4rem}
 </style>
   </head>
   <body>
     <div class="c" id="entrada">
-      <h1>Domino PE</h1>
-      <input id="nome" placeholder="Seu nome" maxlength="16" />
-      <div id="menu" style="display: grid; gap: 0.6rem">
-        <span class="pl" id="moedas" style="justify-self: center">💰 100</span
-        ><button id="bjogar">Jogar</button
-        ><button id="bperfil" class="sec">Perfil</button>
+      <span class="pl" id="moedas">💰 100</span>
+      <button id="back" class="mb bk" hidden>← Voltar</button>
+      <h1 id="tit">DOMINO PE</h1>
+      <div id="s1"><button id="bjogar" class="mb">Jogar</button></div>
+      <div id="nickw" hidden><input id="nome" class="mb" placeholder="Seu nome" maxlength="16" /></div>
+      <div id="s2" hidden>
+        <div class="row"><i class="ic">🎲</i><div><div class="lb">ANFITRIÃO</div><button id="bhost" class="mb sm">Criar sala</button></div></div>
+        <div class="row"><i class="ic">🌎</i><div><div class="lb">PÚBLICA</div><button id="bfind" class="mb sm">Procurar sala</button></div></div>
+        <div class="row"><i class="ic">🔑</i><div><div class="lb">PRIVADA</div><button id="bcode" class="mb sm">Inserir código ➤</button></div></div>
       </div>
-      <button id="criar" style="display: none">Entrar na mesa</button>
-      <p id="info" style="margin: 0"></p>
-      <p id="erro" style="color: #ffb4a8; margin: 0"></p>
+      <button id="criar" class="mb" hidden>Entrar na mesa</button>
+      <p id="info" style="margin: 0; text-align: center"></p>
+      <p id="erro" style="color: #ffb4a8; margin: 0; text-align: center"></p>
     </div>
     <div id="mesa">
       <div class="top">
@@ -840,12 +854,12 @@ body.spec:not(.wpov) #hand{display:none!important}body.spec #hand{pointer-events
           .join("");
         pnl(
           sh ? "Loja" : "Perfil",
-          `<div class="mo">💰 ${P.coins}${sh ? "" : " · " + esc(localStorage.dnome || "Jogador")}</div><div class="tabs">${tabs}</div><div class="gr">${std + cards || "<small>Nada aqui ainda.</small>"}</div>` +
+          `<div class="mo">💰 ${P.coins}${sh ? "" : " · " + esc(localStorage.dnome || "Jogador")}</div><div class="tabs sw2"><button class="tb${sh?' on':''}" data-m="shop">🛍 Loja</button><button class="tb${sh?'':' on'}" data-m="perfil">👤 Perfil</button></div><div class="tabs">${tabs}</div><div class="gr">${std + cards || "<small>Nada aqui ainda.</small>"}</div>` +
             (sh
               ? ""
               : "<small>Sem moedas? Voltam para 100. Cores de mesa e peças só você vê.</small>"),
         );
-        document.querySelectorAll("[data-t]").forEach(
+        document.querySelectorAll("[data-m]").forEach((b)=>(b.onclick=()=>hub(b.dataset.m)));document.querySelectorAll("[data-t]").forEach(
           (b) =>
             (b.onclick = () => {
               hubT = b.dataset.t;
@@ -887,33 +901,36 @@ body.spec:not(.wpov) #hand{display:none!important}body.spec #hand{pointer-events
           setTimeout(() => (location.href = "/"), 200);
         }
       };
-      function jogarP() {
+      function hostP() {
         curP = null;
-        pnl(
-          "Jogar",
-          `<button id="cpub">Criar sala pública</button><input id="cpw" placeholder="Senha da sala privada" maxlength="20"><button id="cpriv" class="sec">Criar sala privada</button><hr><input id="ccod" placeholder="Código da sala" maxlength="8"><input id="cpw2" placeholder="Senha (se for privada)" maxlength="20"><button id="cent">Entrar com código</button><hr><b>Salas públicas</b> <button id="rfs" class="sec">↻</button><div id="rl"></div>`,
-        );
-        $("cpub").onclick = () =>
-          sock.emit("create", { name: nome(), token, priv: false });
-        $("cpriv").onclick = () =>
-          sock.emit("create", {
-            name: nome(),
-            token,
-            priv: true,
-            pw: $("cpw").value,
-          });
-        $("cent").onclick = () => {
-          pwTry = $("cpw2").value;
-          sock.emit("join", {
-            code: $("ccod").value.trim(),
-            name: nome(),
-            token,
-            pw: pwTry,
-          });
-        };
+        pnl("Criar sala", `<button id="cpub" class="mb">Sala pública</button><div style="text-align:center">ou</div><input id="cpw" placeholder="Senha da sala privada" maxlength="20"><button id="cpriv" class="mb">Sala privada</button><small>Na sala privada, só entra quem tiver a senha (mín. 3 caracteres).</small>`);
+        $("cpub").onclick = () => sock.emit("create", { name: nome(), token, priv: false });
+        $("cpriv").onclick = () => sock.emit("create", { name: nome(), token, priv: true, pw: $("cpw").value });
+      }
+      function findP() {
+        curP = null;
+        pnl("Salas públicas", `<button id="rfs" class="sec">↻ Atualizar</button><div id="rl"></div>`);
         $("rfs").onclick = () => sock.emit("list");
         sock.emit("list");
       }
+      function codeP() {
+        curP = null;
+        pnl("Entrar com código", `<input id="ccod" placeholder="Código da sala" maxlength="8" style="text-transform:uppercase"><button id="cent" class="mb">Entrar ➤</button>`);
+        const go = () => { pwTry = ""; const c = $("ccod").value.trim(); if (c) sock.emit("join", { code: c, name: nome(), token }); };
+        $("cent").onclick = go;
+        $("ccod").onkeydown = (e) => e.key === "Enter" && go();
+        $("ccod").focus();
+      }
+      function scr(n) {
+        $("s1").hidden = n !== 1; $("tit").hidden = n !== 1;
+        $("s2").hidden = n !== 2; $("nickw").hidden = n !== 2; $("back").hidden = n !== 2;
+        $("erro").textContent = "";
+      }
+      $("bjogar").onclick = () => scr(2);
+      $("back").onclick = () => scr(1);
+      $("bhost").onclick = hostP;
+      $("bfind").onclick = findP;
+      $("bcode").onclick = codeP;
       sock.on("rooms", (l) => {
         const e = $("rl");
         if (!e) return;
@@ -931,19 +948,16 @@ body.spec:not(.wpov) #hand{display:none!important}body.spec #hand{pointer-events
               sock.emit("join", { code: b.dataset.j, name: nome(), token })),
         );
       });
-      $("bjogar").onclick = jogarP;
-      $("bperfil").onclick = () => hub("perfil");
       $("shopb").onclick = () => hub("shop");
       sock.on("needpw", (c) => {
-        const w = prompt("Esta sala é privada. Digite a senha:");
-        if (w) {
-          pwTry = w;
-          sock.emit("join", { code: c, name: nome(), token, pw: w });
-        }
+        pnl("Sala privada", `<small>Esta sala exige senha.</small><input id="npw" type="password" maxlength="20" placeholder="Senha"><button id="nok" class="mb">Entrar</button>`);
+        const go = () => { pwTry = $("npw").value; sock.emit("join", { code: c, name: nome(), token, pw: pwTry }); };
+        $("nok").onclick = go;
+        $("npw").onkeydown = (e) => e.key === "Enter" && go();
+        $("npw").focus();
       });
       if (code) {
-        $("menu").style.display = "none";
-        $("criar").style.display = "";
+        $("s1").hidden = true; $("tit").hidden = true; $("nickw").hidden = false; $("criar").hidden = false;
         $("criar").textContent = "Entrar na mesa " + code.toUpperCase();
         $("info").textContent = "Você foi convidado para uma mesa.";
       }
